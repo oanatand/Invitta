@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CtaLink } from "@/components/CtaLink";
 import { Button } from "@/components/ui/button";
 import { getStoredLang, setLanguage, LANG_EVENT, type Lang } from "@/lib/i18n";
 import { useAuthActions, useSession } from "@/lib/session";
@@ -92,7 +93,7 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-3">
           <Button asChild className="hidden sm:inline-flex px-5 shadow-none">
-            <Link href="/register">{t.create}</Link>
+            <CtaLink>{t.create}</CtaLink>
           </Button>
           <ProfileMenu />
           <Button variant="outline" size="icon" className="md:hidden h-auto w-auto rounded-full p-2 shadow-none" onClick={() => setOpen(!open)} aria-label="Menu">
@@ -111,7 +112,7 @@ export function SiteHeader() {
           {!session && (
             <Link href="/login" onClick={() => setOpen(false)} className="block text-muted-foreground">{t.signIn}</Link>
           )}
-          <Button asChild className="h-11 w-full shadow-none"><Link href="/register" onClick={() => setOpen(false)}>{t.create}</Link></Button>
+          <Button asChild className="h-11 w-full shadow-none"><CtaLink onClick={() => setOpen(false)}>{t.create}</CtaLink></Button>
         </div>
       )}
     </header>

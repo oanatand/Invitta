@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CtaLink } from "@/components/CtaLink";
 import { SiteHeader } from "@/components/SiteHeader";
 import { IMG } from "@/lib/assets";
 import { COLLECTION, FEATURED } from "@/lib/collection";
@@ -41,8 +42,7 @@ const testimonials = [
 ];
 
 const plans = [
-  { name: "Basic", price: "150", desc: "Pentru a începe", features: ["1 design", "50 invitați", "RSVP de bază", "Link personalizat"] },
-  { name: "Premium", price: "199", desc: "Experiența completă", featured: true, features: ["Toate design-urile", "200 invitați", "Aranjare la mese", "Galerie foto", "Suport prioritar"] },
+  { price: "199", featured: true, features: ["Toate design-urile", "Aranjare la mese", "Galerie foto", "Suport prioritar"] },
 ];
 
 function Label({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -192,9 +192,9 @@ export default function Index() {
           <p className="mt-6 max-w-md leading-relaxed text-muted-foreground">
             Numele, data, locurile, povestea și fotografiile voastre. Schimbați orice și vedeți invitația prinzând viață în timp real.
           </p>
-          <Link href="/register" className="mt-8 inline-block border-b border-foreground/40 pb-1 text-sm hover:border-foreground">
+          <CtaLink withInvite="/dashboard/invitatie" className="mt-8 inline-block border-b border-foreground/40 pb-1 text-sm hover:border-foreground">
             Începe personalizarea
-          </Link>
+          </CtaLink>
         </div>
       </section>
 
@@ -295,18 +295,13 @@ export default function Index() {
         <div className="mx-auto max-w-4xl px-6">
           <div className="text-center">
             <Label>Prețuri</Label>
-            <h2 className="mt-5 font-serif text-4xl sm:text-5xl">Alege pachetul potrivit</h2>
+            <h2 className="mt-5 font-serif text-4xl sm:text-5xl">Un singur pachet, complet</h2>
             <p className="mt-4 text-sm text-muted-foreground">Plată unică. Fără abonament.</p>
           </div>
-          <div className="mt-16 grid gap-px overflow-hidden rounded-[4px] border border-border bg-border md:grid-cols-2">
+          <div className="mx-auto mt-16 grid max-w-md gap-px overflow-hidden rounded-[4px] border border-border bg-border">
             {plans.map((p) => (
-              <div key={p.name} className={`flex flex-col p-10 ${p.featured ? "bg-noir text-ivory" : "bg-ivory"}`}>
-                <div className="flex items-baseline justify-between">
-                  <h3 className="font-serif text-3xl">{p.name}</h3>
-                  {p.featured && <span className="text-[10px] uppercase tracking-[0.3em] text-taupe">Recomandat</span>}
-                </div>
-                <p className={`mt-1 text-sm ${p.featured ? "text-ivory/60" : "text-muted-foreground"}`}>{p.desc}</p>
-                <p className="mt-8 font-serif text-5xl">{`${p.price} lei`}</p>
+              <div key={p.price} className={`flex flex-col p-10 ${p.featured ? "bg-noir text-ivory" : "bg-ivory"}`}>
+                <p className="font-serif text-6xl">{`${p.price} lei`}</p>
                 <ul className="mt-8 flex-1 space-y-3 text-sm">
                   {p.features.map((f) => (
                     <li key={f} className="flex gap-3">
@@ -316,10 +311,10 @@ export default function Index() {
                   ))}
                 </ul>
                 <Link
-                  href="/register"
+                  href="/modele"
                   className={`mt-10 block rounded-[4px] px-6 py-3.5 text-center text-sm transition-opacity hover:opacity-90 ${p.featured ? "bg-ivory text-noir" : "border border-noir/30"}`}
                 >
-                  Alege {p.name}
+                  Alege pachetul
                 </Link>
               </div>
             ))}
@@ -330,9 +325,9 @@ export default function Index() {
       {/* CLOSING */}
       <section className="mx-auto max-w-4xl px-6 py-32 text-center">
         <h2 className="font-serif text-4xl leading-tight sm:text-6xl">Totul începe cu <em className="text-taupe">o invitație.</em></h2>
-        <Link href="/register" className="mt-12 inline-block rounded-[4px] bg-primary px-8 py-4 text-sm tracking-wide text-primary-foreground hover:opacity-90">
+        <CtaLink className="mt-12 inline-block rounded-[4px] bg-primary px-8 py-4 text-sm tracking-wide text-primary-foreground hover:opacity-90">
           Creează invitația
-        </Link>
+        </CtaLink>
       </section>
 
       {/* FOOTER */}

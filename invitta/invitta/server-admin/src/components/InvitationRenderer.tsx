@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { BackLink } from "@/components/BackLink";
 import { Illustration, MenuFrame, Stars } from "@/components/InvitationArt";
-import { BurgundyDetails, BurgundyHero, BurgundySchedule, BurgundyThanks, EnvelopeGate } from "@/components/BurgundyParts";
+import { MODEL_IMAGES } from "@/lib/assets";
+import { eventDayLabel } from "@/lib/event-date";
+import { BurgundyCountdown, BurgundyDetails, BurgundyHero, BurgundySchedule, BurgundyThanks, EnvelopeGate } from "@/components/BurgundyParts";
+import { HeroTimer, useCountdown } from "@/components/HeroTimer";
+import { mapsEmbedUrl, mapsUrl } from "@/lib/maps";
 import {
   BURGUNDY_SLUG,
   MIDNIGHT_SLUG,
@@ -15,7 +20,7 @@ import {
   type ScheduleItem,
 } from "@/lib/invitation-content";
 
-type Section = { key: string; label: string; enabled: boolean; bgImage?: string };
+type Section = { key: string; label: string; enabled: boolean; bgImage?: string; bgColor?: string };
 type Data = Record<string, any> & { sections?: Section[] };
 
 const FONT_MAP: Record<string, string> = {
@@ -26,6 +31,21 @@ const FONT_MAP: Record<string, string> = {
 };
 
 const SCRIPT_FONT = '"Italianno", "Great Vibes", cursive';
+const DIDONE = '"Playfair Display", "Bodoni Moda", serif';
+
+/** Section title: Italianno script for most designs, Playfair capitals for Burgundy Seal (like its own pages). */
+const H = (d: Data, extra: string, scriptSize: string) => ({
+  className: `${extra} ${d.__burgundy ? "text-3xl sm:text-4xl" : scriptSize}`,
+  style: (d.__burgundy
+    ? { fontFamily: DIDONE, fontWeight: 300, textTransform: "uppercase", letterSpacing: "0.06em", lineHeight: 1.2 }
+    : { fontFamily: SCRIPT_FONT, lineHeight: 1 }) as React.CSSProperties,
+});
+
+/** Small label ("Părinții noștri"): script at a size that stays legible, or tracked capitals on Burgundy Seal. */
+const L = (d: Data, px: number, extra = "") =>
+  d.__burgundy
+    ? { className: `${extra} text-[11px] uppercase tracking-[0.35em] opacity-80`, style: { fontFamily: DIDONE } as React.CSSProperties }
+    : { className: `${extra} italic opacity-90`, style: { fontFamily: SCRIPT_FONT, fontSize: px } as React.CSSProperties };
 const WOOD = "#2f3b32"; // dark green wood tone (the standard background)
 
 /** Each design has one fixed background colour (the text is light, so these are dark tones). */
@@ -56,17 +76,20 @@ export function InvitationRenderer({
   /** Where the "✕" of the preview goes. */
   backHref?: string;
 }) {
+  const data0 = withDefaults(content as Partial<InvitationContent>, modelSlug);
   const data: Data = {
-    ...withDefaults(content as Partial<InvitationContent>, modelSlug),
+    ...data0,
     __midnight: modelSlug === MIDNIGHT_SLUG,
     __burgundy: modelSlug === BURGUNDY_SLUG,
+    // The two designs whose own cover is pale: their cover text is dark (an uploaded picture keeps light text).
+    __lightHero: (modelSlug === "minimal-ivory" || modelSlug === "floral-beige") && data0.heroImage === MODEL_IMAGES[modelSlug],
   };
   const sections: Section[] = data.sections ?? [];
   const enabled = sections.filter((s) => s.enabled);
   const has = (k: string) => enabled.some((s) => s.key === k);
 
   return (
-    <div className="min-h-screen" style={{ background: bgOf(data), color: "#f7f3ea" }}>
+    <div className="min-h-screen" style={{ background: bgOf(data), color: "#f7f3ea", fontVariantNumeric: "lining-nums" }}>
       {data.__burgundy && data.envelope !== false && <EnvelopeGate data={data} />}
       {data.__burgundy ? (
         // The cover carries the names and date, so this model only needs a way back.
@@ -142,10 +165,29 @@ function CloseLink({ href, className }: { href: string; className: string }) {
  * Every section sits in one wrapper that owns the background (palette colour, or the section's own
  * picture under a dark veil) and the star field; the section itself is transparent on top of it.
  */
+/** "#rrggbb" → true when it is a light colour (dark text reads on it). Unknown input counts as dark. */
+function isLight(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L > 0.4;
+}
+
+const LIGHT_PANEL = "#efe9df"; // "where" and "our story" read as a paper-toned page by default
+const SECTION_DEFAULT_BG: Record<string, string> = { civil: LIGHT_PANEL, religious: LIGHT_PANEL, party: LIGHT_PANEL, story: LIGHT_PANEL };
+
 function SectionBlock({ section, data, slug }: { section: Section; data: Data; slug?: string }) {
   const img = section.key !== "hero" ? section.bgImage : undefined;
+  const bg = section.bgColor || (data.__burgundy ? undefined : SECTION_DEFAULT_BG[section.key]) || bgOf(data);
+  // With a picture the veil makes it dark; otherwise the colour decides the text colour. The inner
+  // sections read these variables (text-ivory, text-foreground, the lace of Burgundy Seal).
+  const light = !img && isLight(bg);
+  const fg = light ? "#2b2b2b" : data.__burgundy ? "#f4e9e4" : "#f7f3ea";
+  const vars = { "--ivory": fg, "--foreground": fg, "--sec-fg": fg, "--sec-bg": img ? "#000" : bg, color: fg } as React.CSSProperties;
   return (
-    <div className="relative overflow-hidden" style={{ background: bgOf(data) }}>
+    <div className="relative overflow-hidden" style={{ background: bg, ...vars }}>
       {img && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -164,7 +206,11 @@ function SectionInner({ section, data, slug }: { section: Section; data: Data; s
     case "hero":
       return data.__burgundy ? <BurgundyHero data={data} /> : <HeroSection data={data} />;
     case "countdown":
-      return <CountdownSection data={data} />;
+      return data.__burgundy ? <BurgundyCountdown data={data} /> : <CountdownSection data={data} />;
+    case "quote":
+      return <QuoteSection data={data} />;
+    case "gallery":
+      return <GallerySection data={data} />;
     case "couple":
       return <CoupleSection data={data} />;
     case "parents":
@@ -175,7 +221,7 @@ function SectionInner({ section, data, slug }: { section: Section; data: Data; s
       // grouped into one EventDetails section, render once on the first key seen
       return <EventDetailsAnchor data={data} sectionKey={section.key} />;
     case "schedule":
-      return data.__burgundy ? <BurgundySchedule data={data} /> : <ScheduleSection data={data} />;
+      return data.__burgundy ? <BurgundySchedule data={data} /> : data.__midnight ? <ScheduleSection data={data} /> : <ProgramListSection data={data} />;
     case "details":
       return <BurgundyDetails data={data} />;
     case "menu":
@@ -194,10 +240,12 @@ function SectionInner({ section, data, slug }: { section: Section; data: Data; s
 /* Render the combined "Detaliile evenimentului" once, only for the first
    enabled place key, so we don't get three duplicate sections. */
 function EventDetailsAnchor({ data, sectionKey }: { data: Data; sectionKey: string }) {
-  const sections: Section[] = data.sections ?? [];
-  const places = sections.filter((s) => s.enabled && ["civil", "religious", "party"].includes(s.key));
-  if (places.length === 0 || places[0].key !== sectionKey) return null;
-  return <EventDetailsSection data={data} places={places.map((p) => p.key)} />;
+  const isPlace = (k: string) => ["civil", "religious", "party"].includes(k);
+  const enabled = ((data.sections ?? []) as Section[]).filter((s) => s.enabled);
+  if (!enabled.some((s) => s.key === sectionKey)) return null;
+  // The first ceremony carries the "Detaliile evenimentului" title; each one keeps its own background.
+  const first = enabled.find((s) => isPlace(s.key))?.key === sectionKey;
+  return <EventDetailsSection data={data} places={[sectionKey]} withTitle={first} />;
 }
 
 /* ============================ Hero ============================ */
@@ -215,42 +263,20 @@ function HeroSection({ data }: { data: Data }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={data.heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
       )}
-      <div
-        className="absolute inset-0"
-        style={{ background: `rgba(0,0,0,${(Number(data.heroOverlay) || 0) / 100})` }}
-      />
-      <div className="relative z-10 text-ivory animate-fade-in pt-24 pb-16">
-        <p className="text-[11px] uppercase tracking-[0.4em] opacity-80">{data.heroIntro}</p>
+      <div className={`relative z-10 animate-fade-in pt-24 pb-16 ${data.__lightHero ? "text-noir" : "text-ivory [text-shadow:0_1px_18px_rgba(0,0,0,0.45)]"}`}>
+        <p className="text-[11px] uppercase tracking-[0.4em] opacity-90">{data.heroIntro}</p>
         {data.heroSmall && <p className="mt-3 text-lg opacity-80">{data.heroSmall}</p>}
 
         <h1
-          className="mt-10 text-6xl sm:text-7xl md:text-8xl text-white"
+          className={`mt-10 text-6xl sm:text-7xl md:text-8xl ${data.__lightHero ? "text-noir" : "text-white"}`}
           style={{ fontFamily: SCRIPT_FONT, lineHeight: 1 }}
         >
           {data.heroTitle || "Ne căsătorim!"}
         </h1>
 
-        <p className="mt-8 text-2xl sm:text-3xl" style={{ fontFamily: font }}>
+        <p className="mt-10 text-4xl leading-tight sm:text-5xl md:text-6xl" style={{ fontFamily: font }}>
           {names}
         </p>
-
-        {data.godparentsNames && (
-          <div className="mt-14">
-            <p className="italic text-lg opacity-90" style={{ fontFamily: SCRIPT_FONT, fontSize: 26 }}>
-              {data.godparentsLabel || "Împreună cu nașii"}
-            </p>
-            <p className="mt-3 font-serif text-lg whitespace-pre-line">{data.godparentsNames}</p>
-          </div>
-        )}
-
-        {data.parentsNames && (
-          <div className="mt-10">
-            <p className="italic opacity-90" style={{ fontFamily: SCRIPT_FONT, fontSize: 26 }}>
-              {data.parentsLabel || "Dragii noștri părinți"}
-            </p>
-            <p className="mt-3 font-serif text-lg whitespace-pre-line">{data.parentsNames}</p>
-          </div>
-        )}
       </div>
     </section>
   );
@@ -258,7 +284,32 @@ function HeroSection({ data }: { data: Data }) {
 
 /* ============================ Schedule (timeline) ============================ */
 
-const TIMELINE_ART = "text-[#d9d4c3] opacity-80";
+/** The program as a simple list: the time, then what happens (the couple's own words). */
+function ProgramListSection({ data }: { data: Data }) {
+  const items: ScheduleItem[] = (Array.isArray(data.schedule) ? data.schedule : []).filter((it: ScheduleItem) => it.time || it.title);
+  if (items.length === 0) return null;
+  return (
+    <section id="program" className="px-6 py-24">
+      <div className="mx-auto max-w-xl text-center">
+        <h2 {...H(data, "", "text-5xl sm:text-6xl")}>{data.scheduleTitle || "Programul evenimentului"}</h2>
+        <ol className="mt-14 text-left">
+          {items.map((it, i) => (
+            <li key={i} className={`grid grid-cols-[4.5rem_1fr] items-baseline gap-x-5 py-5 sm:grid-cols-[5.5rem_1fr] ${i > 0 ? "border-t border-current/15" : ""}`}>
+              <span className="font-serif text-2xl tabular-nums sm:text-3xl">{it.time}</span>
+              <span>
+                <span className="block font-serif text-xl leading-snug sm:text-2xl">{it.title}</span>
+                {it.desc && <span className="mt-1 block font-serif text-base italic opacity-80">{it.desc}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+        {data.scheduleNote && <p className="mx-auto mt-10 max-w-md font-serif text-lg italic opacity-80">{data.scheduleNote}</p>}
+      </div>
+    </section>
+  );
+}
+
+const TIMELINE_ART = "text-ivory opacity-80";
 
 function ScheduleSection({ data }: { data: Data }) {
   const items: ScheduleItem[] = Array.isArray(data.schedule) ? data.schedule : [];
@@ -285,7 +336,7 @@ function ScheduleSection({ data }: { data: Data }) {
               <li key={i} className="relative grid grid-cols-2 items-center gap-x-10">
                 <span
                   className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ivory/80"
-                  style={{ background: i % 2 === 0 ? "#e8e2cf" : "#26322a" }}
+                  style={{ background: i % 2 === 0 ? "var(--sec-fg)" : "var(--sec-bg)" }}
                 />
                 <div className={left ? "order-2 text-left" : "order-1 flex justify-end"}>
                   {left ? <TimelineText it={it} /> : <Illustration icon={it.icon} className={`h-24 w-24 ${TIMELINE_ART}`} />}
@@ -313,7 +364,7 @@ function TimelineText({ it }: { it: ScheduleItem }) {
     <div>
       <p className="text-[11px] uppercase tracking-[0.35em] opacity-70">{it.time}</p>
       <p className="mt-1 font-serif text-2xl leading-tight">{it.title}</p>
-      {it.desc && <p className="mt-1 font-serif text-sm italic leading-snug opacity-70">{it.desc}</p>}
+      {it.desc && <p className="mt-1.5 font-serif text-base italic leading-snug opacity-80">{it.desc}</p>}
     </div>
   );
 }
@@ -334,7 +385,7 @@ function MenuSection({ data }: { data: Data }) {
         )}
         <div className="mx-auto mt-8 h-px w-20 bg-ivory/40" />
       </div>
-      <div className="mt-12 text-[#d9d4c3]">
+      <div className="mt-12 text-ivory/90">
         <MenuFrame>
           <div className="space-y-9 text-center text-ivory">
             {courses.map((c, i) => (
@@ -354,52 +405,17 @@ function MenuSection({ data }: { data: Data }) {
 /* ============================ Countdown ============================ */
 
 function CountdownSection({ data }: { data: Data }) {
-  const target = useMemo(() => {
-    const d = data.date ? new Date(`${data.date}T${data.time || "00:00"}`) : null;
-    return d && !isNaN(d.getTime()) ? d : null;
-  }, [data.date, data.time]);
-
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const i = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(i);
-  }, []);
-
-  const diff = target && now ? Math.max(0, target.getTime() - now.getTime()) : 0;
-  const days = Math.floor(diff / 86400000);
-  const hours = Math.floor((diff / 3600000) % 24);
-  const mins = Math.floor((diff / 60000) % 60);
-  const secs = Math.floor((diff / 1000) % 60);
-
+  const day = eventDayLabel(data.date) ?? data.dateLabel ?? "";
   const city = [data.partyCity, data.religiousCity, data.civilCity].find(Boolean) || "";
 
   return (
-    <section id="cand" className="px-6 py-24" style={{ background: bgOf(data) }}>
-      <div className="mx-auto max-w-3xl">
-        <div className="text-center text-ivory">
-          <p className="italic opacity-90" style={{ fontFamily: SCRIPT_FONT, fontSize: 40 }}>
-            nunta noastră
-          </p>
-          <h2 className="mt-2 text-5xl sm:text-6xl" style={{ fontFamily: SCRIPT_FONT }}>
-            {data.dateLabel || "5 Septembrie 2026"}
-          </h2>
-          {city && <p className="mt-4 italic text-lg" style={{ fontFamily: SCRIPT_FONT, fontSize: 22 }}>{city}</p>}
-
-          <div className="mt-10 flex gap-8 justify-center">
-            {[
-              { v: days, l: "Zile" },
-              { v: hours, l: "Ore" },
-              { v: mins, l: "Minute" },
-              { v: secs, l: "Secunde" },
-            ].map((b) => (
-              <div key={b.l} className="text-center">
-                <div className="font-serif text-4xl sm:text-5xl text-ivory">{b.v}</div>
-                <div className="mt-1 text-xs uppercase tracking-[0.2em] opacity-70">{b.l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+    <section id="cand" className="px-6 py-24">
+      <div className="mx-auto max-w-3xl text-center">
+        <p {...L(data, 42)}>nunta noastră</p>
+        <h2 {...H(data, "mt-3", "text-5xl sm:text-6xl")}>{day}</h2>
+        {data.time && <p className="mt-5 font-serif text-2xl">{`La ora ${data.time}`}</p>}
+        {city && <p {...L(data, 32, "mt-4")}>{city}</p>}
+        <HeroTimer data={data} className="mt-12" />
       </div>
     </section>
   );
@@ -414,12 +430,12 @@ function CoupleSection({ data }: { data: Data }) {
       <div className="mx-auto max-w-3xl grid sm:grid-cols-2 gap-10 text-center text-ivory">
         <div>
           <p className="text-[10px] uppercase tracking-[0.4em] opacity-70">Mireasă</p>
-          <h3 className="mt-3 text-5xl" style={{ fontFamily: SCRIPT_FONT }}>{data.brideFirst}</h3>
+          <h3 {...H(data, "mt-3", "text-6xl")}>{data.brideFirst}</h3>
           {data.brideLast && <p className="mt-1 font-serif opacity-80">{data.brideLast}</p>}
         </div>
         <div>
           <p className="text-[10px] uppercase tracking-[0.4em] opacity-70">Mire</p>
-          <h3 className="mt-3 text-5xl" style={{ fontFamily: SCRIPT_FONT }}>{data.groomFirst}</h3>
+          <h3 {...H(data, "mt-3", "text-6xl")}>{data.groomFirst}</h3>
           {data.groomLast && <p className="mt-1 font-serif opacity-80">{data.groomLast}</p>}
         </div>
       </div>
@@ -434,7 +450,7 @@ function ParentsSection({ data }: { data: Data }) {
       <div className="mx-auto max-w-2xl text-center space-y-12 text-ivory">
         {data.parentsNames && (
           <div>
-            <p className="italic opacity-90" style={{ fontFamily: SCRIPT_FONT, fontSize: 26 }}>
+            <p {...L(data, 36)}>
               {data.parentsLabel || "Părinții noștri"}
             </p>
             <p className="mt-4 font-serif text-xl whitespace-pre-line">{data.parentsNames}</p>
@@ -442,7 +458,7 @@ function ParentsSection({ data }: { data: Data }) {
         )}
         {data.godparentsNames && (
           <div>
-            <p className="italic opacity-90" style={{ fontFamily: SCRIPT_FONT, fontSize: 26 }}>
+            <p {...L(data, 36)}>
               {data.godparentsLabel || "Nașii"}
             </p>
             <p className="mt-4 font-serif text-xl whitespace-pre-line">{data.godparentsNames}</p>
@@ -455,77 +471,76 @@ function ParentsSection({ data }: { data: Data }) {
 
 /* ============================ Event details ("Unde?") ============================ */
 
-function EventDetailsSection({ data, places }: { data: Data; places: string[] }) {
-  const civil = {
-    title: "Cununia civilă",
-    venue: data.civilVenue,
-    address: data.civilAddress,
-    city: data.civilCity,
-    date: data.civilDate,
-  };
-  const religious = {
-    title: "Cununia religioasă",
-    venue: data.religiousVenue,
-    address: data.religiousAddress,
-    city: data.religiousCity,
-    date: data.religiousDate,
-  };
-  const party = {
-    title: "Petrecerea",
-    venue: data.partyVenue,
-    address: data.partyAddress,
-    city: data.partyCity,
-    date: data.partyDate,
-  };
-  const map: Record<string, typeof civil> = { civil, religious, party };
-  const items = places.map((k) => map[k]).filter((p) => p.venue || p.address || p.date);
+function EventDetailsSection({ data, places, withTitle = true }: { data: Data; places: string[]; withTitle?: boolean }) {
+  const day = eventDayLabel(data.date);
+  const place = (title: string, k: "civil" | "religious" | "party") => ({
+    key: k,
+    title,
+    time: data[`${k}Date`] as string,
+    venue: data[`${k}Venue`] as string,
+    address: data[`${k}Address`] as string,
+    city: data[`${k}City`] as string,
+    placeId: data[`${k}PlaceId`] as string,
+    showMap: data[`${k}ShowMap`] === true,
+  });
+  const map = {
+    civil: place("Cununia civilă", "civil"),
+    religious: place("Cununia religioasă", "religious"),
+    party: place("Petrecerea", "party"),
+  } as const;
+  const items = places.map((k) => map[k as keyof typeof map]).filter((p) => p && (p.venue || p.address || p.time));
 
   return (
-    <section id="unde" className="relative px-6 py-28" style={{ background: "#efe9df", color: "#2b2b2b" }}>
+    <section id={withTitle ? "unde" : undefined} className={`relative px-6 ${withTitle ? "py-24 sm:py-28" : "py-16 sm:py-20"}`}>
       <div className="mx-auto max-w-6xl text-center">
-        <h2 className="text-5xl sm:text-6xl" style={{ fontFamily: SCRIPT_FONT }}>
-          Detaliile evenimentului
-        </h2>
-        <p className="mt-3 italic text-xl opacity-80" style={{ fontFamily: SCRIPT_FONT, fontSize: 24 }}>
-          Când și unde
-        </p>
+        {withTitle && (
+          <h2 {...H(data, "", "text-5xl sm:text-6xl")}>
+            Detaliile evenimentului
+          </h2>
+        )}
 
-        <div className="mx-auto mt-10 max-w-2xl space-y-4 font-serif text-base leading-relaxed text-foreground/80">
-          {civil.venue && (
-            <p>
-              Cununia civilă va avea loc la <strong>{civil.venue}</strong>
-              {civil.city ? ` din ${civil.city}` : ""}.
-            </p>
-          )}
-          {(religious.venue || party.venue) && (
-            <p>
-              {religious.venue && (
-                <>Cununia religioasă va avea loc la <strong>{religious.venue}</strong>{religious.city ? ` din ${religious.city}` : ""}, </>
+        <div className={`mx-auto max-w-xl ${withTitle ? "mt-14" : ""}`}>
+          {items.map((p, i) => (
+            <div key={p.key} className={`text-center ${i > 0 ? "mt-14 border-t border-current/15 pt-14" : ""}`}>
+              <h3 {...H(data, "", "text-5xl")}>{p.title}</h3>
+              {(day || p.time) && (
+                <div className="mt-6">
+                  {day && <div className="font-serif text-2xl">{day}</div>}
+                  {p.time && <div className="mt-1 font-serif text-xl opacity-85">{`Ora ${p.time}`}</div>}
+                </div>
               )}
-              {party.venue && (
-                <>pe urmă vom sărbători evenimentul la <strong>{party.venue}</strong>{party.city ? `, ${party.city}` : ""}.</>
+              <div className="mt-5 font-serif leading-7">
+                {p.venue && <div className="text-2xl leading-snug">{p.venue}</div>}
+                {p.address && <div className="mt-1 text-lg opacity-85">{p.address}</div>}
+                {p.city && <div className="text-lg opacity-85">{p.city}</div>}
+              </div>
+              {mapsUrl(p) && p.showMap && mapsEmbedUrl(p) ? (
+                <div className="mt-7">
+                  <iframe
+                    src={mapsEmbedUrl(p)!}
+                    title={`Harta: ${p.title}`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                    className="aspect-[4/3] w-full rounded-[4px] border-0 bg-black/10"
+                  />
+                  <a href={mapsUrl(p)!} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs uppercase tracking-[0.25em] underline underline-offset-4 opacity-80 hover:opacity-100">
+                    Deschide în Google Maps
+                  </a>
+                </div>
+              ) : (
+                mapsUrl(p) && (
+                  <a
+                    href={mapsUrl(p)!}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-7 inline-block rounded-[4px] px-7 py-3 text-xs uppercase tracking-[0.25em] transition-opacity hover:opacity-85"
+                    style={{ background: "var(--sec-fg)", color: "var(--sec-bg)" }}
+                  >
+                    Vezi hartă
+                  </a>
+                )
               )}
-            </p>
-          )}
-          <p className="opacity-70">Detalii mai jos.</p>
-        </div>
-
-        <div className="mt-16 grid sm:grid-cols-3 gap-10">
-          {items.map((p) => (
-            <div key={p.title} className="text-center">
-              <h3 className="text-3xl" style={{ fontFamily: SCRIPT_FONT }}>{p.title}</h3>
-              <div className="mt-6 font-serif text-sm leading-7">
-                {p.date && <div>{p.date}</div>}
-                {p.venue && <div>{p.venue}</div>}
-                {p.address && <div>{p.address}</div>}
-                {p.city && <div>{p.city}</div>}
-              </div>
-              <div
-                className="mt-6 inline-block rounded-[4px] px-6 py-2.5 text-xs uppercase tracking-[0.25em] select-none"
-                style={{ background: "#2b2b2b", color: "#fafaf6" }}
-              >
-                Vezi hartă
-              </div>
             </div>
           ))}
         </div>
@@ -534,27 +549,134 @@ function EventDetailsSection({ data, places }: { data: Data; places: string[] })
   );
 }
 
+/* ============================ Quote ============================ */
+
+function QuoteSection({ data }: { data: Data }) {
+  if (!data.quoteText) return null;
+  const font = data.__burgundy ? DIDONE : undefined;
+  return (
+    <section id="citat" className="px-6 py-24">
+      <figure className="mx-auto max-w-2xl text-center">
+        <span aria-hidden="true" className="block text-7xl leading-none opacity-40" style={{ fontFamily: SCRIPT_FONT }}>“</span>
+        <blockquote className="font-serif text-2xl italic leading-snug sm:text-3xl" style={font ? { fontFamily: font, fontWeight: 300 } : undefined}>
+          {data.quoteText}
+        </blockquote>
+        {data.quoteAuthor && (
+          <figcaption className="mt-7 text-[11px] uppercase tracking-[0.35em] opacity-75">{`— ${data.quoteAuthor}`}</figcaption>
+        )}
+      </figure>
+    </section>
+  );
+}
+
+/* ============================ Photos of the couple ============================ */
+
+/**
+ * The photos stay hidden: the page only shows the title and a button. Tapping it opens every photo in a
+ * full-screen grid; tapping a photo there enlarges it.
+ */
+function GallerySection({ data }: { data: Data }) {
+  const photos: string[] = Array.isArray(data.galleryPhotos) ? data.galleryPhotos.filter(Boolean) : [];
+  const [grid, setGrid] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  // The gallery is drawn on <body>, not inside the section: inside it, the window would be cut to the
+  // section's height and sit under the top bar.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!grid) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (open !== null) {
+        if (e.key === "Escape") setOpen(null);
+        if (e.key === "ArrowRight") setOpen((i) => (i === null ? i : (i + 1) % photos.length));
+        if (e.key === "ArrowLeft") setOpen((i) => (i === null ? i : (i - 1 + photos.length) % photos.length));
+      } else if (e.key === "Escape") setGrid(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [grid, open, photos.length]);
+
+  if (photos.length === 0) return null;
+  const close = () => {
+    setOpen(null);
+    setGrid(false);
+  };
+
+  return (
+    <section id="poze" className="px-6 py-20">
+      <div className="mx-auto max-w-md text-center">
+        <h2 {...H(data, "", "text-5xl sm:text-6xl")}>Momentele noastre</h2>
+
+        <button
+          type="button"
+          onClick={() => setGrid(true)}
+          aria-label={`Deschide galeria, ${photos.length} poze`}
+          className="mt-10 inline-flex items-center gap-3 rounded-[4px] border border-current px-8 py-3.5 text-xs uppercase tracking-[0.25em] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="9" cy="10" r="1.6" />
+            <path d="M21 16l-5-5-8 8" />
+          </svg>
+          {`Vezi galeria (${photos.length})`}
+        </button>
+      </div>
+
+      {mounted && grid && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Galerie foto" className="fixed inset-0 z-[100] overflow-y-auto bg-black/95 px-4 pb-10 pt-20">
+          <button type="button" aria-label="Închide galeria" onClick={close} className="fixed right-5 top-5 z-[71] h-10 w-10 rounded-full text-2xl text-white/80 hover:text-white">✕</button>
+          <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+            {photos.map((src, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setOpen(i)}
+                aria-label={`Mărește poza ${i + 1}`}
+                className="aspect-[3/4] overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.04]" />
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {mounted && grid && open !== null && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Poză" className="fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-4" onClick={() => setOpen(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photos[open]} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
+          <button type="button" aria-label="Înapoi la galerie" onClick={() => setOpen(null)} className="absolute right-5 top-5 h-10 w-10 rounded-full text-2xl text-white/80 hover:text-white">✕</button>
+          {photos.length > 1 && (
+            <>
+              <button type="button" aria-label="Poza anterioară" onClick={(e) => { e.stopPropagation(); setOpen((open - 1 + photos.length) % photos.length); }} className="absolute left-3 top-1/2 h-12 w-12 -translate-y-1/2 text-4xl text-white/80 hover:text-white">‹</button>
+              <button type="button" aria-label="Poza următoare" onClick={(e) => { e.stopPropagation(); setOpen((open + 1) % photos.length); }} className="absolute right-3 top-1/2 h-12 w-12 -translate-y-1/2 text-4xl text-white/80 hover:text-white">›</button>
+            </>
+          )}
+        </div>,
+        document.body,
+      )}
+    </section>
+  );
+}
+
 /* ============================ Story / Gallery / Thanks ============================ */
 
 function StorySection({ data }: { data: Data }) {
-  if (!data.storyTitle && !data.storyText && !data.youtubeId) return null;
+  if (!data.storyTitle && !data.storyText) return null;
   return (
-    <section className="px-6 py-24" style={{ background: "#efe9df", color: "#2b2b2b" }}>
+    <section className="px-6 py-24">
       <div className="mx-auto max-w-3xl text-center">
-        <h3 className="text-5xl" style={{ fontFamily: SCRIPT_FONT }}>{data.storyTitle || "Povestea noastră"}</h3>
+        <h3 {...H(data, "", "text-5xl sm:text-6xl")}>{data.storyTitle || "Povestea noastră"}</h3>
         <div className="gold-divider mx-auto my-8 w-16" />
-        <p className="font-serif text-lg leading-relaxed whitespace-pre-line opacity-80">{data.storyText}</p>
-        {data.youtubeId && (
-          <div className="mt-12 aspect-video w-full overflow-hidden rounded-md pointer-events-none">
-            <iframe
-              src={`https://www.youtube.com/embed/${data.youtubeId}`}
-              title="video"
-              className="h-full w-full"
-              allowFullScreen={false}
-              tabIndex={-1}
-            />
-          </div>
-        )}
+        <p className="font-serif text-xl leading-relaxed whitespace-pre-line opacity-90">{data.storyText}</p>
       </div>
     </section>
   );
@@ -612,7 +734,7 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
   return (
     <section id="confirmare" className="px-6 py-24" style={{ background: bgOf(data), color: "#f7f3ea" }}>
       <div className="mx-auto max-w-xl text-center">
-        <h2 className="text-6xl" style={{ fontFamily: SCRIPT_FONT }}>Confirmare</h2>
+        <h2 {...H(data, "", "text-6xl")}>Confirmare</h2>
 
         {state === "done-yes" || state === "done-no" ? (
           <div className="mt-12 rounded-md border border-white/30 py-12">

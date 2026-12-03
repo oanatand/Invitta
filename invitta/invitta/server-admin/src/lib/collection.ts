@@ -1,24 +1,15 @@
 import { MODEL_IMAGES } from "@/lib/assets";
 import { DEMOS } from "@/lib/demos";
 
-/** How the collection can be browsed: a design belongs to one or more of these moods. */
-export type Mood = "luminos" | "intunecat" | "romantic";
-export const FILTERS: Array<{ id: "toate" | Mood; label: string }> = [
-  { id: "toate", label: "Toate" },
-  { id: "luminos", label: "Luminoase" },
-  { id: "intunecat", label: "Întunecate" },
-  { id: "romantic", label: "Romantice" },
-];
-
-/** What each design adds beyond the shared structure, and which moods it belongs to. */
-type Extras = { moods: Mood[]; includes: string; featured?: boolean };
+/** What each design adds beyond the shared structure. */
+type Extras = { includes: string; featured?: boolean };
 const EXTRAS: Record<string, Extras> = {
-  "minimal-ivory": { moods: ["luminos"], includes: "Program, hartă, RSVP", featured: true },
-  "italian-romance": { moods: ["luminos", "romantic"], includes: "Program, hartă, RSVP", featured: true },
-  "black-tie": { moods: ["intunecat"], includes: "Program, hartă, RSVP", featured: true },
-  "floral-beige": { moods: ["luminos", "romantic"], includes: "Program, hartă, RSVP", featured: true },
-  "midnight-garden": { moods: ["intunecat", "romantic"], includes: "Program ilustrat, meniu", featured: true },
-  "burgundy-seal": { moods: ["intunecat", "romantic"], includes: "Plic cu sigiliu, dress code", featured: true },
+  "minimal-ivory": { includes: "Program, hartă, RSVP", featured: true },
+  "italian-romance": { includes: "Program, hartă, RSVP", featured: true },
+  "black-tie": { includes: "Program, hartă, RSVP", featured: true },
+  "floral-beige": { includes: "Program, hartă, RSVP", featured: true },
+  "midnight-garden": { includes: "Program ilustrat, meniu", featured: true },
+  "burgundy-seal": { includes: "Plic cu sigiliu, dress code", featured: true },
 };
 
 /** How many designs the landing page shows; the rest are one click away on /modele. */
@@ -36,7 +27,6 @@ export type CollectionModel = {
   date: string;
   numeral: string;
   image: string;
-  moods: Mood[];
   includes: string;
   /** Recommended: shown on the landing page. */
   featured: boolean;
@@ -52,7 +42,7 @@ export const COLLECTION: CollectionModel[] = DEMOS.map((d, i) => ({
   date: d.dateLabel,
   numeral: ROMAN[i] ?? String(i + 1),
   image: MODEL_IMAGES[d.slug],
-  ...(EXTRAS[d.slug] ?? { moods: [], includes: "" }),
+  ...(EXTRAS[d.slug] ?? { includes: "" }),
   featured: EXTRAS[d.slug]?.featured ?? false,
 }));
 

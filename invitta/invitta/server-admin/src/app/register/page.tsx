@@ -3,21 +3,45 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuthActions } from "@/lib/session";
+import { api, type Invitation } from "@/lib/api";
+import { COLLECTION } from "@/lib/collection";
+import { ME_KEY, initialContent, useAuthActions, useRedirectIfSignedIn } from "@/lib/session";
 
 export default function Register() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", pwd: "" });
   const { register } = useAuthActions();
+  useRedirectIfSignedIn("/modele");
+  const qc = useQueryClient();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     register.mutate(
       { name: form.name, email: form.email, password: form.pwd },
-      { onSuccess: () => router.push("/dashboard") },
+      {
+        onSuccess: async (me) => {
+          // Arrived from "Alege invitația" on a design: create that invitation now, then go pay for it.
+          const slug = new URLSearchParams(window.location.search).get("model");
+          if (slug && COLLECTION.some((m) => m.slug === slug)) {
+            try {
+              const { invitation } = await api<{ invitation: Invitation }>("/invitations", {
+                body: { modelSlug: slug, content: initialContent(me.user?.name, slug) },
+              });
+              qc.setQueryData(["invitation", invitation.id], invitation);
+              await qc.invalidateQueries({ queryKey: ME_KEY });
+              router.push("/dashboard/plata");
+              return;
+            } catch {
+              // fall through to the dashboard; the design can be picked again from there
+            }
+          }
+          router.push("/dashboard");
+        },
+      },
     );
   };
 

@@ -153,11 +153,11 @@ export function MenuFrame({ children }: { children: React.ReactNode }) {
         <rect x="14" y="40" rx="18" style={{ width: "calc(100% - 28px)", height: "calc(100% - 54px)" }} fill="rgba(255,255,255,0.03)" stroke="currentColor" strokeWidth="1.5" />
         <rect x="24" y="50" rx="12" style={{ width: "calc(100% - 48px)", height: "calc(100% - 74px)" }} fill="none" stroke="currentColor" strokeOpacity=".45" strokeWidth="1" />
       </svg>
-      <Bow className="absolute left-1/2 top-3 w-28 -translate-x-1/2 text-[#e8e2cf]" />
-      <Sprig className="absolute left-2 top-9 w-14 text-[#e8e2cf]" />
-      <Sprig className="absolute right-2 top-9 w-14 -scale-x-100 text-[#e8e2cf]" />
-      <Sprig className="absolute bottom-2 left-2 w-14 -scale-y-100 text-[#e8e2cf]" />
-      <Sprig className="absolute bottom-2 right-2 w-14 -scale-100 text-[#e8e2cf]" />
+      <Bow className="absolute left-1/2 top-3 w-28 -translate-x-1/2 text-ivory/90" />
+      <Sprig className="absolute left-2 top-9 w-14 text-ivory/90" />
+      <Sprig className="absolute right-2 top-9 w-14 -scale-x-100 text-ivory/90" />
+      <Sprig className="absolute bottom-2 left-2 w-14 -scale-y-100 text-ivory/90" />
+      <Sprig className="absolute bottom-2 right-2 w-14 -scale-100 text-ivory/90" />
       <div className="relative">{children}</div>
     </div>
   );

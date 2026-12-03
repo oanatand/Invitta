@@ -1,16 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ModelCard } from "@/components/ModelCard";
 import { SiteHeader } from "@/components/SiteHeader";
-import { COLLECTION, FILTERS } from "@/lib/collection";
+import { COLLECTION } from "@/lib/collection";
 
 export function ModelsView() {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("toate");
-
-  const shown = filter === "toate" ? COLLECTION : COLLECTION.filter((m) => m.moods.includes(filter));
+  const shown = COLLECTION;
 
   return (
     <div className="min-h-screen bg-background">
@@ -30,32 +27,9 @@ export function ModelsView() {
           </p>
         </div>
 
-        {/* Filters: browse by feel instead of scrolling through everything */}
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-y border-collection-divider py-4">
-          <div role="group" aria-label="Filtrează modelele" className="flex flex-wrap gap-2">
-            {FILTERS.map((f) => {
-              const on = filter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setFilter(f.id)}
-                  className={`rounded-full border px-5 py-2 text-[11px] uppercase tracking-[0.18em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-collection-ink ${
-                    on
-                      ? "border-collection-ink bg-collection-ink text-collection-light"
-                      : "border-collection-divider text-collection-copy hover:border-collection-ink hover:text-collection-ink"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-collection-copy" aria-live="polite">
-            <span>{shown.length}</span> <span>modele</span>
-          </p>
-        </div>
+        <p className="mt-12 border-t border-collection-divider pt-4 text-[11px] uppercase tracking-[0.18em] text-collection-copy" aria-live="polite">
+          <span>{shown.length}</span> <span>modele</span>
+        </p>
 
         <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-12 md:grid-cols-3 md:gap-x-8 md:gap-y-16">
           {shown.map((m) => (

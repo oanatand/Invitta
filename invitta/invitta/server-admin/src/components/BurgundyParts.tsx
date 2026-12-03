@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import type { ScheduleItem } from "@/lib/invitation-content";
+import { HeroTimer } from "@/components/HeroTimer";
+import { mapsUrl } from "@/lib/maps";
 
 /* Pieces of the "Burgundy Seal" model: wax-seal envelope gate, lace-framed cover, hairline timeline,
    details page (dress code / location / hotel) and the photo thank-you. Copy stays Romanian; the
@@ -10,7 +12,9 @@ import type { ScheduleItem } from "@/lib/invitation-content";
 type Data = Record<string, any>;
 
 const DIDONE = '"Playfair Display", "Bodoni Moda", serif';
-const CREAM = "#f4e9e4";
+const CREAM = "var(--sec-fg, #f4e9e4)";
+/** CREAM at a given opacity (percent), as a colour that works with the CSS variable. */
+const tint = (pct: number) => `color-mix(in srgb, ${CREAM} ${pct}%, transparent)`;
 
 const WEEKDAYS = ["Duminică", "Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă"];
 const MONTHS = ["Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie"];
@@ -127,7 +131,7 @@ function LaceFrame({ photo, alt }: { photo: string; alt: string }) {
         <rect x="37" y="37" width="226" height="226" fill="none" stroke="currentColor" strokeOpacity=".7" />
       </svg>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photo} alt={alt} className="absolute inset-[12.4%] h-[75.2%] w-[75.2%] object-cover grayscale" />
+      <img src={photo} alt={alt} className="absolute inset-[12.4%] h-[75.2%] w-[75.2%] object-cover" />
     </div>
   );
 }
@@ -135,9 +139,6 @@ function LaceFrame({ photo, alt }: { photo: string; alt: string }) {
 /* ------------------------------ Cover ------------------------------ */
 
 export function BurgundyHero({ data }: { data: Data }) {
-  const d = data.date ? new Date(`${data.date}T00:00:00`) : null;
-  const valid = d && !isNaN(d.getTime());
-  const place = [data.partyVenue, data.partyCity].filter(Boolean);
   return (
     <section className="flex min-h-screen flex-col items-center justify-center px-6 py-20 text-center" style={{ color: CREAM }}>
       {data.heroImage && <LaceFrame photo={data.heroImage} alt="" />}
@@ -147,9 +148,19 @@ export function BurgundyHero({ data }: { data: Data }) {
         <span className="block text-4xl">&amp;</span>
         <span className="block">{data.groomFirst}</span>
       </h1>
+    </section>
+  );
+}
 
+/** The date (month, weekday | day | time, year) and the countdown, as their own page. */
+export function BurgundyCountdown({ data }: { data: Data }) {
+  const d = data.date ? new Date(`${data.date}T00:00:00`) : null;
+  const valid = d && !isNaN(d.getTime());
+  const place = [data.partyVenue, data.partyCity].filter(Boolean);
+  return (
+    <section id="cand" className="flex flex-col items-center px-6 py-20 text-center" style={{ color: CREAM }}>
       {valid ? (
-        <div className="mt-12 flex flex-col items-center">
+        <div className="flex flex-col items-center">
           <span className="text-[11px] uppercase tracking-[0.35em]">{MONTHS[d.getMonth()]}</span>
           <div className="mt-3 flex items-center gap-5 sm:gap-8">
             <span className="w-24 text-right text-xs uppercase tracking-[0.25em]">{WEEKDAYS[d.getDay()]}</span>
@@ -157,14 +168,20 @@ export function BurgundyHero({ data }: { data: Data }) {
               {d.getDate()}
             </span>
             <span className="w-24 text-left text-xs uppercase tracking-[0.25em]">
-              <span>la</span> <span>{data.time}</span>
+              {data.time ? (
+                <>
+                  <span>la</span> <span>{data.time}</span>
+                </>
+              ) : null}
             </span>
           </div>
           <span className="mt-4 text-sm tracking-[0.3em]">{d.getFullYear()}</span>
         </div>
       ) : (
-        data.dateLabel && <p className="mt-12 text-sm uppercase tracking-[0.35em]">{data.dateLabel}</p>
+        data.dateLabel && <p className="text-sm uppercase tracking-[0.35em]">{data.dateLabel}</p>
       )}
+
+      <HeroTimer data={{ ...data, __burgundy: true }} className="mt-12" />
 
       {place.length > 0 && (
         <p className="mt-10 max-w-xs text-xs uppercase leading-relaxed tracking-[0.35em]">{place.join(" · ")}</p>
@@ -178,7 +195,7 @@ export function BurgundyHero({ data }: { data: Data }) {
 function Framed({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
     <section id={id} className="px-5 py-12 sm:py-16" style={{ color: CREAM }}>
-      <div className="mx-auto max-w-md border px-8 py-14 text-center sm:px-12" style={{ borderColor: `${CREAM}80` }}>
+      <div className="mx-auto max-w-md border px-8 py-14 text-center sm:px-12" style={{ borderColor: `${tint(50)}` }}>
         <h2 className="text-4xl font-light uppercase tracking-[0.06em] sm:text-5xl" style={{ fontFamily: DIDONE }}>
           {title}
         </h2>
@@ -195,7 +212,7 @@ export function BurgundySchedule({ data }: { data: Data }) {
     <Framed id="program" title={data.scheduleTitle || "Program"}>
       <ul className="mt-12">
         {items.map((it, i) => (
-          <li key={i} className={`py-7 ${i > 0 ? "border-t" : ""}`} style={{ borderColor: `${CREAM}66` }}>
+          <li key={i} className={`py-7 ${i > 0 ? "border-t" : ""}`} style={{ borderColor: `${tint(40)}` }}>
             <p className="text-xl font-light tracking-wide" style={{ fontFamily: DIDONE }}>{it.time}</p>
             <p className="mt-2 text-xl uppercase tracking-wide">{it.title}</p>
             {it.desc && <p className="mt-1 text-sm italic opacity-70">{it.desc}</p>}
@@ -210,7 +227,7 @@ export function BurgundySchedule({ data }: { data: Data }) {
 function Block({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mt-14 first:mt-12">
-      <h3 className="mx-auto inline-block min-w-[13rem] border-b pb-2 text-2xl uppercase tracking-wide" style={{ fontFamily: DIDONE, borderColor: `${CREAM}88` }}>
+      <h3 className="mx-auto inline-block min-w-[13rem] border-b pb-2 text-2xl uppercase tracking-wide" style={{ fontFamily: DIDONE, borderColor: tint(53) }}>
         {label}
       </h3>
       <div className="mt-6">{children}</div>
@@ -218,17 +235,38 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+/** Same choice the ceremony text makes: the church when there is one, otherwise the civil venue. */
+const religiousFirst = (data: Data) => Boolean(data.religiousVenue || !data.civilVenue);
+
+function MapButton({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="mt-4 inline-block border px-5 py-2 text-[11px] uppercase tracking-[0.25em] transition-opacity hover:opacity-80"
+      style={{ borderColor: `${tint(60)}` }}
+    >
+      Vezi hartă
+    </a>
+  );
+}
+
 export function BurgundyDetails({ data }: { data: Data }) {
   const colors: string[] = Array.isArray(data.dressColors) ? data.dressColors : [];
   const ceremony = [data.religiousVenue || data.civilVenue, data.religiousAddress || data.civilAddress, data.religiousCity || data.civilCity].filter(Boolean);
   const party = [data.partyVenue, data.partyAddress, data.partyCity].filter(Boolean);
+  const ceremonyMap = religiousFirst(data)
+    ? mapsUrl({ venue: data.religiousVenue, address: data.religiousAddress, city: data.religiousCity, placeId: data.religiousPlaceId })
+    : mapsUrl({ venue: data.civilVenue, address: data.civilAddress, city: data.civilCity, placeId: data.civilPlaceId });
+  const partyMap = mapsUrl({ venue: data.partyVenue, address: data.partyAddress, city: data.partyCity, placeId: data.partyPlaceId });
   return (
     <Framed id="unde" title="Detalii">
       {colors.length > 0 && (
         <Block label="Dress code">
           <div className="flex flex-wrap justify-center gap-3">
             {colors.map((c, i) => (
-              <span key={i} className="h-11 w-11 rounded-full border" style={{ background: c, borderColor: `${CREAM}99` }} />
+              <span key={i} className="h-11 w-11 rounded-full border" style={{ background: c, borderColor: `${tint(60)}` }} />
             ))}
           </div>
           {data.dressNote && <p className="mt-5 text-sm italic opacity-80">{data.dressNote}</p>}
@@ -237,11 +275,13 @@ export function BurgundyDetails({ data }: { data: Data }) {
       {ceremony.length > 0 && (
         <Block label="Ceremonia">
           <p className="text-lg leading-relaxed">{ceremony.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
+          {ceremonyMap && <MapButton href={ceremonyMap} />}
         </Block>
       )}
       {party.length > 0 && (
         <Block label="Locație">
           <p className="text-lg leading-relaxed">{party.map((l, i) => <span key={i} className="block">{l}</span>)}</p>
+          {partyMap && <MapButton href={partyMap} />}
         </Block>
       )}
       {data.hotelName && (
@@ -263,7 +303,7 @@ export function BurgundyThanks({ data }: { data: Data }) {
       <div className="mx-auto max-w-md">
         {data.thanksImage && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={data.thanksImage} alt="" className="w-full border object-cover grayscale" style={{ borderColor: `${CREAM}cc`, aspectRatio: "3 / 4" }} />
+          <img src={data.thanksImage} alt="" className="w-full border object-cover object-top grayscale" style={{ borderColor: `${tint(80)}`, aspectRatio: "3 / 4" }} />
         )}
         {data.thanksTitle && (
           <h3 className="mt-12 text-6xl" style={{ fontFamily: '"Italianno", "Great Vibes", cursive' }}>{data.thanksTitle}</h3>

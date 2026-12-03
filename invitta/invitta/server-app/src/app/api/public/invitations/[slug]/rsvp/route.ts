@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { guestGroups, guests, invitations } from "@/db/schema";
+import { invitationOwnerHasPaid } from "@/lib/billing";
 import { ApiError, json, parseBody, route, type SlugParams } from "@/lib/http";
 import { emailCoupleAboutAnswer } from "@/lib/rsvp-email";
 
@@ -18,7 +19,7 @@ const Body = z.object({
 export const POST = route<SlugParams>(async (req, { params }) => {
   const { slug } = await params;
   const [inv] = await db.select({ id: invitations.id }).from(invitations).where(eq(invitations.slug, slug)).limit(1);
-  if (!inv) throw new ApiError(404, "Invitația nu a fost găsită.");
+  if (!inv || !(await invitationOwnerHasPaid(inv.id))) throw new ApiError(404, "Invitația nu a fost găsită.");
   const body = await parseBody(req, Body);
 
   const people = body.attend ? body.people : 0;

@@ -2,12 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { api, type ApiUser, type Invitation, type InvitationSummary, type MeResponse } from "./api";
 import { isStockHeroImage, startingContent } from "./invitation-content";
 
 /** "Maria & Paul" → starting names for the new invitation; anything else keeps the defaults. */
-function initialContent(accountName: string | undefined, modelSlug?: string) {
+export function initialContent(accountName: string | undefined, modelSlug?: string) {
   const start = startingContent(modelSlug);
   const parts = (accountName ?? "").split(/\s*(?:&|\bși\b|\bsi\b)\s*/i).map((p) => p.trim());
   if (parts.length !== 2 || !parts[0] || !parts[1]) return start;
@@ -26,6 +26,8 @@ export type Session = {
   phone: string | null;
   /** True once the couple has picked a model (i.e. has at least one invitation). */
   hasInvite: boolean;
+  /** True once the couple has paid (an invoice exists): publishing and RSVP are unlocked. */
+  paid: boolean;
   /** The invitation the dashboard works on (the most recently created one). */
   invitation: InvitationSummary | null;
 };
@@ -35,7 +37,7 @@ export const ME_KEY = ["me"] as const;
 function toSession(me: MeResponse | undefined): Session | null {
   if (!me?.user) return null;
   const invitation = me.invitations.at(-1) ?? null;
-  return { ...me.user, hasInvite: me.invitations.length > 0, invitation };
+  return { ...me.user, hasInvite: me.invitations.length > 0, paid: me.paid === true, invitation };
 }
 
 /** `loading` is true until the first /auth/me answer arrives (so pages can avoid a signed-out flash). */
@@ -73,7 +75,7 @@ export function useAuthActions() {
   const logout = async () => {
     await api("/auth/logout", { method: "POST", body: {} }).catch(() => {});
     qc.clear();
-    qc.setQueryData(ME_KEY, { user: null, invitations: [] } satisfies MeResponse);
+    qc.setQueryData(ME_KEY, { user: null, invitations: [], paid: false } satisfies MeResponse);
     router.push("/");
   };
   return { login, register, logout };
@@ -99,16 +101,18 @@ export function useChooseInvitation() {
       const { invitation } = await api<{ invitation: Invitation }>(`/invitations/${existingId}`);
       const content = invitation.content ?? {};
       const next = isStockHeroImage(content.heroImage)
-        ? { ...content, heroImage: startingContent(modelSlug).heroImage, heroOverlay: startingContent(modelSlug).heroOverlay }
+        ? { ...content, heroImage: startingContent(modelSlug).heroImage }
         : content;
       return api<{ invitation: Invitation }>(`/invitations/${existingId}`, {
         method: "PATCH",
         body: { modelSlug, content: next },
       });
     },
-    onSuccess: async () => {
+    onSuccess: async ({ invitation }) => {
+      // Put the saved invitation straight into the cache: the editor hydrates from it once, and an
+      // older cached copy would be written back by autosave, undoing the new design's cover picture.
+      qc.setQueryData(["invitation", invitation.id], invitation);
       await qc.invalidateQueries({ queryKey: ME_KEY });
-      if (existingId) await qc.invalidateQueries({ queryKey: ["invitation", existingId] });
     },
   });
 }
@@ -120,4 +124,20 @@ export function useUpdateProfile() {
       api<{ user: ApiUser }>("/me", { method: "PATCH", body: b }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ME_KEY }),
   });
+}
+
+/**
+ * For the login and sign-up pages: someone who opens them while already signed in is sent on to the
+ * app instead of being asked to sign in again. Only the state when the page opened counts, so signing
+ * in or registering on the page itself is not interrupted.
+ */
+export function useRedirectIfSignedIn(to: string) {
+  const router = useRouter();
+  const { session, loading } = useSessionState();
+  const checked = useRef(false);
+  useEffect(() => {
+    if (loading || checked.current) return;
+    checked.current = true;
+    if (session) router.replace(to);
+  }, [loading, session, router, to]);
 }

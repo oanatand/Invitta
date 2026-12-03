@@ -43,8 +43,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const visible = hasInvite ? nav : nav.filter((n) => !INVITE_ONLY.includes(n.to));
   const blocked = Boolean(session) && !hasInvite && INVITE_ONLY.includes(pathname);
   return (
-    <div className="min-h-screen bg-ivory">
-      <header className="border-b border-border bg-ivory/80 backdrop-blur-xl sticky top-0 z-30">
+    <div className="min-h-screen bg-background dash-ui">
+      <header className="border-b border-border bg-ivory/80 backdrop-blur-xl sticky top-0 z-30 print:hidden">
         <div className="mx-auto max-w-6xl px-6 py-5 flex items-center justify-between">
           <Link href="/" className="font-serif text-xl">Invitta<span className="text-champagne"> · </span>RSVP</Link>
           <nav className="hidden md:flex items-center gap-8 text-sm">
@@ -77,6 +77,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           })}
         </nav>
       </header>
+      {hasInvite && !session?.paid && pathname !== "/dashboard/plata" && (
+        <div className="border-b border-border bg-noir px-6 py-3 text-ivory print:hidden">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm">
+            <p>Invitația ta nu este activă încă: linkul pentru invitați și RSVP se deschid după plată.</p>
+            <Link href="/dashboard/plata" className="rounded-[4px] border border-ivory/60 px-4 py-1.5 text-xs uppercase tracking-[0.2em] hover:bg-ivory hover:text-noir">Plătește acum</Link>
+          </div>
+        </div>
+      )}
       <main>{!session ? null : blocked ? <NoInviteYet /> : children}</main>
     </div>
   );

@@ -23,7 +23,7 @@ export function ChooseModelButton({ slug }: { slug: string }) {
         type="button"
         variant="outline"
         disabled={choose.isPending}
-        onClick={() => choose.mutate(slug, { onSuccess: () => router.push("/dashboard/invitatie") })}
+        onClick={() => choose.mutate(slug, { onSuccess: () => router.push(session.paid ? "/dashboard/invitatie" : "/dashboard/plata") })}
         className={style}
       >
         Alege invitația
@@ -32,7 +32,7 @@ export function ChooseModelButton({ slug }: { slug: string }) {
   }
   return (
     <Button asChild variant="outline" className={style}>
-      <Link href="/register">Alege invitația</Link>
+      <Link href={`/register?model=${encodeURIComponent(slug)}`}>Alege invitația</Link>
     </Button>
   );
 }

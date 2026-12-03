@@ -1,5 +1,5 @@
-import { IMG, MODEL_HERO_VEIL, MODEL_IMAGES } from "@/lib/assets";
-import { getDemo } from "@/lib/demos";
+import { IMG, MODEL_IMAGES } from "@/lib/assets";
+import { DEMOS, getDemo } from "@/lib/demos";
 
 
 export type SectionKey =
@@ -15,47 +15,81 @@ export type SectionKey =
   | "details"
   | "story"
   | "gallery"
+  | "quote"
   | "thanks"
   | "rsvp";
 
 /** `bgImage` (optional) is this section's own background picture; unset = the design's background colour. */
-export type Section = { key: SectionKey; label: string; enabled: boolean; bgImage?: string };
+/** `bgColor` (optional) replaces the section's background colour; text colour follows automatically. */
+export type Section = { key: SectionKey; label: string; enabled: boolean; bgImage?: string; bgColor?: string };
 
 /** Midnight Garden: the evening timeline with illustrations, the dinner menu and a star field. */
 export const MIDNIGHT_SLUG = "midnight-garden";
 /** Burgundy Seal: wax-seal envelope, framed cover photo, hairline timeline, dress code & hotel details. */
 export const BURGUNDY_SLUG = "burgundy-seal";
 
-/** Which sections each of the newer models has, in order. Every other model uses DEFAULT_SECTIONS. */
-const MODEL_SECTIONS: Record<string, SectionKey[]> = {
-  [MIDNIGHT_SLUG]: ["hero", "countdown", "couple", "parents", "civil", "religious", "party", "schedule", "menu", "story", "gallery", "thanks", "rsvp"],
-  [BURGUNDY_SLUG]: ["hero", "countdown", "parents", "schedule", "details", "story", "thanks", "rsvp"],
+/**
+ * Optional extras a design offers on top of the standard sections (off by default, switch them on
+ * in the editor): Midnight Garden has the evening timeline and the dinner menu, Burgundy Seal the
+ * timeline and the dress-code/hotel page.
+ */
+const MODEL_EXTRAS: Record<string, SectionKey[]> = {
+  [MIDNIGHT_SLUG]: ["menu"],
+  [BURGUNDY_SLUG]: ["details"],
 };
-const EXTRA_SECTIONS: SectionKey[] = ["schedule", "menu", "details"];
+const EXTRA_KEYS: SectionKey[] = ["menu", "details"];
+
+/**
+ * The same sections, in the same order, for every design:
+ *   1 couple's names · 2 date and countdown · [parents and godparents] · [quote] · [photos of you] ·
+ *   3 event details (religious ceremony and party: day, date, address, map) · 4 RSVP · 5 thank you
+ * Only the cover, the date, the religious ceremony, the party, the RSVP and the thank-you start switched
+ * on; everything else (parents, quote, photos, program, civil ceremony, the extras) starts off and the
+ * couple turns on what they want.
+ */
+/** The one name of each section, shown in the "Secțiuni" tab and as the title of its card in the other tabs. */
+export const SECTION_LABELS: Record<SectionKey, string> = {
+  hero: "Prima pagină",
+  countdown: "Data și numărătoarea inversă",
+  couple: "Despre sărbătoriți",
+  parents: "Părinții și nașii",
+  quote: "Citat",
+  gallery: "Poze cu voi",
+  civil: "Cununia civilă",
+  religious: "Cununia religioasă",
+  party: "Petrecerea",
+  schedule: "Programul evenimentului",
+  menu: "Meniul",
+  details: "Dress code și cazare",
+  story: "Povestea voastră",
+  rsvp: "Confirmare RSVP",
+  thanks: "Mulțumire",
+};
 
 const ALL_SECTIONS: Section[] = [
-  { key: "hero", label: "Prima pagină", enabled: true },
-  { key: "countdown", label: "Numărătoare inversă", enabled: true },
-  { key: "couple", label: "Despre sărbătoriți", enabled: true },
-  { key: "parents", label: "Părinții și nașii", enabled: true },
-  { key: "civil", label: "Cununia civilă", enabled: false },
-  { key: "religious", label: "Cununia religioasă", enabled: true },
-  { key: "party", label: "Petrecerea", enabled: true },
-  { key: "schedule", label: "Programul serii", enabled: true },
-  { key: "menu", label: "Meniul", enabled: true },
-  { key: "details", label: "Detalii eveniment", enabled: true },
-  { key: "story", label: "Povestea voastră", enabled: true },
-  { key: "gallery", label: "Galerie foto", enabled: true },
-  { key: "thanks", label: "Mulțumire", enabled: true },
-  { key: "rsvp", label: "Confirmare RSVP", enabled: true },
+  { key: "hero", label: SECTION_LABELS.hero, enabled: true },
+  { key: "countdown", label: SECTION_LABELS.countdown, enabled: true },
+  { key: "parents", label: SECTION_LABELS.parents, enabled: false },
+  { key: "quote", label: SECTION_LABELS.quote, enabled: false },
+  { key: "gallery", label: SECTION_LABELS.gallery, enabled: false },
+  { key: "couple", label: SECTION_LABELS.couple, enabled: false },
+  { key: "civil", label: SECTION_LABELS.civil, enabled: false },
+  { key: "religious", label: SECTION_LABELS.religious, enabled: true },
+  { key: "party", label: SECTION_LABELS.party, enabled: true },
+  { key: "schedule", label: SECTION_LABELS.schedule, enabled: false },
+  { key: "menu", label: SECTION_LABELS.menu, enabled: false },
+  { key: "details", label: SECTION_LABELS.details, enabled: false },
+  { key: "story", label: SECTION_LABELS.story, enabled: false },
+  { key: "rsvp", label: SECTION_LABELS.rsvp, enabled: true },
+  { key: "thanks", label: SECTION_LABELS.thanks, enabled: true },
 ];
 
-export const DEFAULT_SECTIONS: Section[] = ALL_SECTIONS.filter((s) => !EXTRA_SECTIONS.includes(s.key));
-
 function sectionsFor(modelSlug: string | undefined): Section[] {
-  const keys = modelSlug ? MODEL_SECTIONS[modelSlug] : undefined;
-  return keys ? keys.map((k) => ALL_SECTIONS.find((s) => s.key === k)!) : DEFAULT_SECTIONS;
+  const extras = (modelSlug && MODEL_EXTRAS[modelSlug]) || [];
+  return ALL_SECTIONS.filter((s) => !EXTRA_KEYS.includes(s.key) || extras.includes(s.key));
 }
+
+export const DEFAULT_SECTIONS: Section[] = sectionsFor(undefined);
 
 export type IconKey = "pavilion" | "cocktail" | "cloche" | "disco" | "toast" | "clock" | "ring" | "cake";
 export const ICON_OPTIONS: Array<{ id: IconKey; label: string }> = [
@@ -72,12 +106,12 @@ export const ICON_OPTIONS: Array<{ id: IconKey; label: string }> = [
 /** One stop on the evening timeline. */
 export type ScheduleItem = { time: string; title: string; desc: string; icon: IconKey };
 /** One course of the dinner menu ("Aperitiv", "Fel principal"...). `note` is the small italic line. */
+
 export type MenuCourse = { label: string; text: string; note: string };
 
 export type InvitationContent = {
   // hero
   heroImage: string;
-  heroOverlay: number;
   heroIntro: string;
   heroSmall: string;
   brideFirst: string;
@@ -99,16 +133,24 @@ export type InvitationContent = {
   civilVenue: string;
   civilAddress: string;
   civilCity: string;
+  /** Google Maps place id picked in the editor (empty = typed by hand). */
+  civilPlaceId: string;
+  /** Show the map itself in the invitation instead of the "Vezi hartă" button. */
+  civilShowMap: boolean;
   civilDate: string;
   // religious
   religiousVenue: string;
   religiousAddress: string;
   religiousCity: string;
+  religiousPlaceId: string;
+  religiousShowMap: boolean;
   religiousDate: string;
   // party
   partyVenue: string;
   partyAddress: string;
   partyCity: string;
+  partyPlaceId: string;
+  partyShowMap: boolean;
   partyDate: string;
   // evening timeline
   scheduleTitle: string;
@@ -128,7 +170,11 @@ export type InvitationContent = {
   // story / description
   storyTitle: string;
   storyText: string;
-  youtubeId: string;
+  // quote (optional section)
+  quoteText: string;
+  quoteAuthor: string;
+  // photos of the couple (optional section): picture data URLs or links
+  galleryPhotos: string[];
   // thanks
   thanksTitle: string;
   thanksText: string;
@@ -138,11 +184,12 @@ export type InvitationContent = {
   askPeople: boolean;
   // sections
   sections: Section[];
+  /** 2 = the optional sections start switched off (older invitations are cleaned up once on load). */
+  sectionsVersion: number;
 };
 
 export const DEFAULT_CONTENT: InvitationContent = {
   heroImage: IMG.hero,
-  heroOverlay: 40,
   heroIntro: "Vă invităm la nunta noastră",
   heroSmall: "♡",
   brideFirst: "Ioana",
@@ -151,9 +198,9 @@ export const DEFAULT_CONTENT: InvitationContent = {
   groomLast: "",
   headerFont: "cormorant",
   headerReplacement: "Ioana & Andrei",
-  date: "2026-06-14",
+  date: "2027-06-12",
   time: "17:00",
-  dateLabel: "14 Iunie 2026",
+  dateLabel: "12 Iunie 2027",
   parentsLabel: "Părinții noștri",
   parentsNames: "Maria și Cristi Popescu\nIoana și Mihai Ionescu",
   godparentsLabel: "Împreună cu nașii",
@@ -161,17 +208,23 @@ export const DEFAULT_CONTENT: InvitationContent = {
   civilVenue: "",
   civilAddress: "",
   civilCity: "",
+  civilPlaceId: "",
+  civilShowMap: false,
   civilDate: "",
   religiousVenue: "Biserica Sfinții Apostoli Petru și Pavel",
   religiousAddress: "Strada Ion Iuga, 65",
   religiousCity: "Săliștea de Sus",
-  religiousDate: "2026-05-09 17:00",
+  religiousPlaceId: "",
+  religiousShowMap: false,
+  religiousDate: "17:00",
   partyVenue: "Domeniul Manasia",
   partyAddress: "Aleea Eroilor",
   partyCity: "Vișeu de Sus",
-  partyDate: "2026-05-09 18:30",
-  scheduleTitle: "Seara",
-  scheduleNote: "Drumul de la biserică până la locația petrecerii durează zece minute, iar vremea poate fi răcoroasă.",
+  partyPlaceId: "",
+  partyShowMap: false,
+  partyDate: "18:30",
+  scheduleTitle: "Programul evenimentului",
+  scheduleNote: "",
   schedule: [
     { time: "17:00", title: "Ceremonia", desc: "La biserică · intrarea se face cu 15 minute mai devreme", icon: "pavilion" },
     { time: "19:00", title: "Vin fiert și cocktailuri", desc: "În foaier, sub candelabre", icon: "cocktail" },
@@ -196,44 +249,87 @@ export const DEFAULT_CONTENT: InvitationContent = {
   envelope: true,
   storyTitle: "Cum totul a început",
   storyText: "Ne-am cunoscut într-o seară de toamnă, în Cișmigiu...",
-  youtubeId: "",
+  quoteText: "Iubirea nu înseamnă să ne privim unul pe altul, ci să privim împreună în aceeași direcție.",
+  quoteAuthor: "Antoine de Saint-Exupéry",
+  galleryPhotos: [],
   thanksTitle: "Cu drag",
   thanksText: "Vă mulțumim că ne sunteți alături.",
-  rsvpDeadline: "2026-05-01",
+  rsvpDeadline: "2027-05-01",
   askMenu: true,
   askPeople: true,
   sections: DEFAULT_SECTIONS,
+  sectionsVersion: 2,
 };
 
 /** Stored content may be partial (older invitations); always read it through this. */
+/** "2026/05/09 16:00" → "16:00"; anything without a time → "". Pads "9:30" to "09:30". */
+export function timeOnly(v: unknown): string {
+  const m = typeof v === "string" ? v.match(/(\d{1,2}):(\d{2})/) : null;
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+}
+
+/** The thank-you is always the closing section, whatever order an older invitation was saved in. */
+export function thanksLast<T extends { key: string }>(sections: T[]): T[] {
+  return [...sections.filter((s) => s.key !== "thanks"), ...sections.filter((s) => s.key === "thanks")];
+}
+
+/**
+ * For each section that is optional (or a sample until the couple writes their own): does the invitation
+ * hold anything the couple actually wrote for it? Invitations saved when every section started on carry
+ * these sections switched on with only the sample text, so the first load switches those off.
+ */
+const HAS_OWN_CONTENT: Partial<Record<SectionKey, (c: InvitationContent) => boolean>> = {
+  gallery: (c) => Array.isArray(c.galleryPhotos) && c.galleryPhotos.length > 0,
+  quote: (c) => !!c.quoteText && c.quoteText !== DEFAULT_CONTENT.quoteText,
+  parents: (c) => (!!c.parentsNames && c.parentsNames !== DEFAULT_CONTENT.parentsNames) || (!!c.godparentsNames && c.godparentsNames !== DEFAULT_CONTENT.godparentsNames),
+  story: (c) => (!!c.storyText && c.storyText !== DEFAULT_CONTENT.storyText) || (!!c.storyTitle && c.storyTitle !== DEFAULT_CONTENT.storyTitle),
+  couple: (c) => !!(c.brideLast || c.groomLast),
+  schedule: (c) => JSON.stringify(c.schedule) !== JSON.stringify(DEFAULT_CONTENT.schedule),
+  civil: (c) => !!(c.civilVenue || c.civilAddress || c.civilDate),
+};
+
 export function withDefaults(
   content: Partial<InvitationContent> | null | undefined,
   modelSlug?: string,
 ): InvitationContent {
   const base = sectionsFor(modelSlug);
   const merged = { ...DEFAULT_CONTENT, ...(content ?? {}) };
+  // The ceremonies and the party only carry a time now (the wedding date is the one above): older
+  // invitations saved "2026-05-09 17:00", keep just the "17:00".
+  for (const k of ["civilDate", "religiousDate", "partyDate"] as const) merged[k] = timeOnly(merged[k]);
   // Keep the saved order/toggles, drop sections this model doesn't have, and slot in any it is missing.
-  const sections = (merged.sections ?? base).filter((s) => base.some((b) => b.key === s.key));
+  let sections = (merged.sections ?? base).filter((s) => base.some((b) => b.key === s.key));
   base.forEach((d, i) => {
     if (sections.some((s) => s.key === d.key)) return;
     const prev = base.slice(0, i).reverse().find((p) => sections.some((s) => s.key === p.key));
     const at = prev ? sections.findIndex((s) => s.key === prev.key) + 1 : sections.length;
     sections.splice(at, 0, d);
   });
-  return { ...merged, sections };
+  // One-time cleanup of invitations saved before the optional sections started switched off.
+  const raw = (content ?? {}) as Partial<InvitationContent>;
+  if (raw.sections && raw.sectionsVersion === undefined) {
+    sections = sections.map((x) => {
+      const has = HAS_OWN_CONTENT[x.key];
+      return has && x.enabled && !has(merged) ? { ...x, enabled: false } : x;
+    });
+  }
+  return { ...merged, sections: thanksLast(sections) };
 }
 
 /** Content a brand-new invitation starts from for the given model. */
 export function startingContent(modelSlug: string | undefined): InvitationContent {
   if (modelSlug === MIDNIGHT_SLUG) {
-    // A moody night photo behind the cover; a veil keeps the names readable.
-    return { ...DEFAULT_CONTENT, heroImage: IMG.heroHands, heroOverlay: 45 };
+    return {
+      ...DEFAULT_CONTENT,
+      heroImage: IMG.heroHands,
+      scheduleTitle: "Seara",
+      scheduleNote: "Drumul de la biserică până la locația petrecerii durează zece minute, iar vremea poate fi răcoroasă.",
+    };
   }
   if (modelSlug === BURGUNDY_SLUG) {
     return {
       ...DEFAULT_CONTENT,
-      heroImage: IMG.heroCouple,
-      heroOverlay: 0,
+      heroImage: MODEL_IMAGES[BURGUNDY_SLUG],
       scheduleTitle: "Program",
       scheduleNote: "",
       schedule: [
@@ -245,11 +341,11 @@ export function startingContent(modelSlug: string | undefined): InvitationConten
       ],
     };
   }
-  // The classic designs start on their own cover photo (the picture on their card), with the same veil
-  // their demo uses, so "Alege invitația" gives the couple the invitation they just looked at.
+  // The classic designs start on their own cover photo (the picture on their card), so "Alege invitația"
+  // gives the couple the invitation they just looked at.
   const cover = modelSlug ? MODEL_IMAGES[modelSlug] : undefined;
   if (modelSlug && cover) {
-    return { ...DEFAULT_CONTENT, heroImage: cover, heroOverlay: Math.round((MODEL_HERO_VEIL[modelSlug] ?? 0.4) * 100) };
+    return { ...DEFAULT_CONTENT, heroImage: cover };
   }
   return DEFAULT_CONTENT;
 }
@@ -264,21 +360,54 @@ export function isStockHeroImage(src: string | undefined): boolean {
 }
 
 /** The demo invitation shown in the collection for each of the newer models. */
+/** A demo wedding is always shown ahead of today, so the countdown on the cover is running. */
+function upcoming(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  const floor = Date.now() + 120 * 86400000; // at least four months away
+  while (d.getTime() < floor) d.setFullYear(d.getFullYear() + 1);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+}
+
+/**
+ * Every demo is the real invitation in the real structure (names, date and countdown, parents, civil
+ * ceremony, religious ceremony, party, RSVP, thank you), so a visitor sees exactly what they would get.
+ */
 function demoContent(slug: string): InvitationContent {
   const couple = getDemo(slug); // each demo has its own couple (see demos.ts)
+  const { date, time } = upcoming(couple.dateISO);
+  const church = couple.program.find((e) => /religioas/i.test(e.n));
+  const afterChurch = couple.program.find((e) => e !== church && /^\d/.test(e.t));
   return withDefaults(
     {
       ...startingContent(slug),
       brideFirst: couple.bride,
       groomFirst: couple.groom,
       headerReplacement: `${couple.bride} & ${couple.groom}`,
+      date,
+      time,
+      civilVenue: "Primăria Sectorului 1",
+      civilAddress: "Str. Ion Câmpineanu 9",
+      civilCity: "București",
+      civilDate: "12:00",
+      religiousVenue: church?.d ?? "Biserica Sfântul Anton",
+      religiousAddress: "Str. Sfântul Anton 12",
+      religiousCity: "București",
+      religiousDate: church?.t ?? time,
+      partyVenue: couple.venue,
+      partyAddress: couple.venueArea,
+      partyCity: "",
+      partyDate: afterChurch?.t ?? "19:00",
+      storyTitle: couple.storyTitle,
+      storyText: couple.story,
+      sections: sectionsFor(slug).map((x) => (x.key === "civil" ? { ...x, enabled: true } : x)),
+      sectionsVersion: 2,
     },
     slug,
   );
 }
-export const DESIGN_DEMOS: Record<string, InvitationContent> = {
-  [MIDNIGHT_SLUG]: demoContent(MIDNIGHT_SLUG),
-  [BURGUNDY_SLUG]: demoContent(BURGUNDY_SLUG),
-};
+export const DESIGN_DEMOS: Record<string, InvitationContent> = Object.fromEntries(
+  DEMOS.map((d) => [d.slug, demoContent(d.slug)]),
+);
 /** @deprecated use DESIGN_DEMOS[MIDNIGHT_SLUG] */
 export const MIDNIGHT_DEMO = DESIGN_DEMOS[MIDNIGHT_SLUG];
