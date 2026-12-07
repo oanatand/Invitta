@@ -30,9 +30,9 @@ export default function DashboardHome() {
   const days = daysUntil(invitation?.content.date);
   const dateLabel = typeof invitation?.content.dateLabel === "string" ? invitation.content.dateLabel : "";
   const tiles = [
-    { label: "Confirmați", value: stats?.confirmed ?? 0, accent: true },
-    { label: "Refuzați", value: stats?.declined ?? 0 },
-    { label: "Total invitați", value: stats?.total ?? 0 },
+    { label: "Participanți reali", value: stats?.attendees ?? 0, accent: true },
+    { label: "Răspunsuri „Nu”", value: stats?.no ?? 0 },
+    { label: "Total invitați", value: stats?.totalGuests ?? 0 },
   ];
 
   return (

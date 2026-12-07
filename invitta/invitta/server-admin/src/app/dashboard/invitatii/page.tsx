@@ -33,7 +33,7 @@ export default function MyInvites() {
             <CardContent className="p-8">
               <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Activă{typeof c.dateLabel === "string" && c.dateLabel ? ` · ${c.dateLabel}` : ""}</p>
               <h2 className="mt-3 font-serif text-3xl">{couple}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">invitta.ro/{session?.invitation?.slug} · {stats?.confirmed ?? 0} confirmări</p>
+              <p className="mt-2 text-sm text-muted-foreground">invitta.ro/{session?.invitation?.slug} · {stats?.yes ?? 0} confirmări</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild><Link href="/dashboard/invitatie">Editează invitația</Link></Button>
                 <Button asChild variant="outline"><Link href={`/invitatie/${session?.invitation?.slug}`}>Vezi invitația</Link></Button>
