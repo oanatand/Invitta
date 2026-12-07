@@ -7,13 +7,13 @@ const SCRIPT = '"Italianno", "Great Vibes", cursive';
 const CORMORANT = '"Cormorant Garamond", Georgia, serif';
 const PLAYFAIR = '"Playfair Display", "Bodoni Moda", serif';
 
-type Lockup = "script" | "caps" | "didone" | "sparkle" | "split";
+type Lockup = "script" | "caps" | "didone" | "sparkle" | "inline";
 /** Each design gets its own way of setting the couple's names, matched to its mood. */
 const LOCKUP: Record<string, Lockup> = {
   "minimal-ivory": "caps",
   "italian-romance": "script",
   "black-tie": "didone",
-  "floral-beige": "split",
+  "floral-beige": "inline",
   "midnight-garden": "sparkle",
   "burgundy-seal": "didone",
 };
@@ -42,13 +42,7 @@ function NameLockup({ model: m }: { model: CollectionModel }) {
   const custom = PALETTE[m.slug];
   const tone = custom ? "" : (MODEL_CARD_TEXT[m.slug] ?? "");
   const eyebrow = "block text-[9px] uppercase tracking-[0.4em] opacity-80 sm:text-[10px]";
-  // "split" frames the middle of the picture (the wax seal): bride above it, groom below it.
-  const place =
-    kind === "split"
-      ? "inset-y-6 flex flex-col justify-between sm:inset-y-9"
-      : custom?.place === "middle"
-        ? "top-1/2 -translate-y-1/2"
-        : "bottom-5 sm:bottom-7";
+  const place = custom?.place === "middle" ? "top-1/2 -translate-y-1/2" : "bottom-5 sm:bottom-7";
   return (
     <div
       aria-hidden="true"
@@ -64,21 +58,13 @@ function NameLockup({ model: m }: { model: CollectionModel }) {
           <span className={`${eyebrow} mt-3`}>{m.date}</span>
         </>
       )}
-      {kind === "split" && (
+      {kind === "inline" && (
         <>
-          <div>
-            <span className={eyebrow}>Ne căsătorim</span>
-            <span className="mt-1 block text-[2.6rem] leading-[0.9] sm:text-6xl" style={{ fontFamily: SCRIPT }}>{m.bride}</span>
-          </div>
-          <div>
-            <span className="flex items-center justify-center gap-3">
-              <Hair w="w-6" />
-              <span className="text-2xl leading-none sm:text-4xl" style={{ fontFamily: SCRIPT, color: ACCENT }}>&amp;</span>
-              <Hair w="w-6" />
-            </span>
-            <span className="block text-[2.6rem] leading-[0.9] sm:text-6xl" style={{ fontFamily: SCRIPT }}>{m.groom}</span>
-            <span className={`${eyebrow} mt-3`}>{m.date}</span>
-          </div>
+          <span className={eyebrow}>Ne căsătorim</span>
+          <span className="mt-1 block text-[2.4rem] leading-[0.95] sm:text-6xl" style={{ fontFamily: SCRIPT }}>
+            {m.bride} <span className="opacity-80" style={{ color: ACCENT }}>&amp;</span> {m.groom}
+          </span>
+          <span className={`${eyebrow} mt-3`}>{m.date}</span>
         </>
       )}
       {kind === "caps" && (

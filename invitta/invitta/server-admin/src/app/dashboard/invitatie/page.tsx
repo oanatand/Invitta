@@ -7,15 +7,19 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { GALLERY } from "@/lib/assets";
+import { GALLERY, galleryThumb } from "@/lib/assets";
 import {
   DEFAULT_CONTENT,
   BURGUNDY_SLUG,
+  COLOR_ICON_OPTIONS,
+  HEADER_FONTS,
+  HEADER_FONT_SIZE,
   ICON_OPTIONS,
   SECTION_LABELS,
   MIDNIGHT_SLUG,
@@ -26,6 +30,7 @@ import {
   type ScheduleItem,
   type Section,
 } from "@/lib/invitation-content";
+import { Illustration } from "@/components/InvitationArt";
 import { MapLink, PlaceSearch } from "@/components/PlaceSearch";
 import { SHARP_WIDTH, prepareImage } from "@/lib/image";
 import { useInvitation } from "@/lib/queries";
@@ -409,7 +414,7 @@ function Card({ title, hint, section, children }: { title: string; hint?: string
       </CollapsibleTrigger>
       <CollapsibleContent className="px-6 pb-6 space-y-5 border-t border-border pt-5">
         {children}
-        {section && <SectionBackground keys={section} />}
+        {section && section[0] !== "hero" && <SectionBackground keys={section} />}
       </CollapsibleContent>
     </Collapsible>
   );
@@ -455,37 +460,98 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
           <ImagePicker value={data.heroImage} onChange={(v) => set("heroImage", v)} />
         </Field>
 
+        <Row>
+          <Field label="Nume mireasă">
+            <Input className={input} value={data.brideFirst} onChange={(e) => set("brideFirst", e.target.value)} />
+          </Field>
+          <Field label="Nume mire">
+            <Input className={input} value={data.groomFirst} onChange={(e) => set("groomFirst", e.target.value)} />
+          </Field>
+        </Row>
+
         <Field label="Text introducere">
           <Textarea rows={2} className={input} value={data.heroIntro}
             onChange={(e) => set("heroIntro", e.target.value)} />
         </Field>
 
-        <Row>
-          <Field label="Text mic din antet">
-            <Input className={input} value={data.heroSmall}
-              onChange={(e) => set("heroSmall", e.target.value)} />
-          </Field>
-          <Field label="Text înlocuire nume">
-            <Input className={input} value={data.headerReplacement}
-              onChange={(e) => set("headerReplacement", e.target.value)} />
-          </Field>
-        </Row>
+        <Field label="Text mic din antet">
+          <Input className={input} value={data.heroSmall} disabled={data.heroSmallShow === false}
+            onChange={(e) => set("heroSmall", e.target.value)} />
+        </Field>
+        <Toggle label="Afișează textul mic în antet" value={data.heroSmallShow !== false} onChange={(v) => set("heroSmallShow", v)} />
 
-        <Field label="Font pentru textul din antet">
+        <Field label="Font pentru numele din antet">
           {(id) => (
             <Select value={data.headerFont} onValueChange={(v) => set("headerFont", v)}>
               <SelectTrigger id={id} className={`${input} h-auto shadow-none`}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cormorant">Cormorant Garamond</SelectItem>
-                <SelectItem value="playfair">Playfair Display</SelectItem>
-                <SelectItem value="italianno">Italianno</SelectItem>
-                <SelectItem value="dmserif">DM Serif Display</SelectItem>
+              <SelectContent className="max-h-80">
+                {(["Elegante", "De mână", "Moderne"] as const).map((g) => (
+                  <SelectGroup key={g}>
+                    <SelectLabel className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{g}</SelectLabel>
+                    {HEADER_FONTS.filter((f) => f.group === g).map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        <span style={{ fontFamily: f.family, fontSize: g === "De mână" ? "1.3rem" : "1.05rem" }}>{f.label}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
               </SelectContent>
             </Select>
           )}
         </Field>
+
+        <Field label={`Mărimea textului din antet · ${data.headerFontSize ?? 100}%`}>
+          <div className="flex items-center gap-4">
+            <Button
+              type="button" variant="outline" size="sm" aria-label="Micșorează textul"
+              onClick={() => set("headerFontSize", Math.max(HEADER_FONT_SIZE.min, (data.headerFontSize ?? 100) - HEADER_FONT_SIZE.step))}
+            >A−</Button>
+            <Slider
+              min={HEADER_FONT_SIZE.min} max={HEADER_FONT_SIZE.max} step={HEADER_FONT_SIZE.step}
+              value={[data.headerFontSize ?? 100]} onValueChange={([v]) => set("headerFontSize", v)}
+              aria-label="Mărimea textului din antet"
+            />
+            <Button
+              type="button" variant="outline" size="sm" aria-label="Mărește textul"
+              onClick={() => set("headerFontSize", Math.min(HEADER_FONT_SIZE.max, (data.headerFontSize ?? 100) + HEADER_FONT_SIZE.step))}
+            >A+</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => set("headerFontSize", 100)}>Resetează</Button>
+          </div>
+        </Field>
+      </Card>
+
+      <Card title="Antetul și meniul invitației" hint="Titlul și data din colțul de sus și linkurile de navigare din stânga, care duc la fiecare secțiune">
+        <Toggle label="Afișează antetul (titlul și data)" value={data.navTitleShow !== false} onChange={(v) => set("navTitleShow", v)} />
+        <Row>
+          <Field label="Titlu antet">
+            <Input className={input} placeholder="Ex: Nunta noastră" value={data.navTitle} disabled={data.navTitleShow === false}
+              onChange={(e) => set("navTitle", e.target.value)} />
+          </Field>
+          <Field label="Data din antet" hint="Aceeași dată ca „Text înlocuire dată” din secțiunea Data și numărătoarea inversă">
+            <Input className={input} placeholder="Ex: 12 Iunie 2027" value={data.dateLabel} disabled={data.navTitleShow === false}
+              onChange={(e) => set("dateLabel", e.target.value)} />
+          </Field>
+        </Row>
+        <p className="pt-2 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Linkuri de navigare</p>
+        <Row>
+          <Field label="Link către data nunții">
+            <Input className={input} value={data.navWhen} onChange={(e) => set("navWhen", e.target.value)} />
+          </Field>
+          <Field label="Link către locații">
+            <Input className={input} value={data.navWhere} onChange={(e) => set("navWhere", e.target.value)} />
+          </Field>
+          <Field label="Link către program">
+            <Input className={input} value={data.navProgram} onChange={(e) => set("navProgram", e.target.value)} />
+          </Field>
+          <Field label="Link către confirmare">
+            <Input className={input} value={data.navRsvp} onChange={(e) => set("navRsvp", e.target.value)} />
+          </Field>
+          <Field label="Link către poveste">
+            <Input className={input} value={data.navStory} onChange={(e) => set("navStory", e.target.value)} />
+          </Field>
+        </Row>
       </Card>
 
       <Card section={["countdown"]} title="Data și numărătoarea inversă" hint="Data nunții și textele din contor">
@@ -514,23 +580,6 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
 function PeopleTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
   return (
     <>
-      <Card section={["couple"]} title="Despre sărbătoriți">
-        <Row>
-          <Field label="Prenume mireasă">
-            <Input className={input} value={data.brideFirst} onChange={(e) => set("brideFirst", e.target.value)} />
-          </Field>
-          <Field label="Nume mireasă">
-            <Input className={input} value={data.brideLast} onChange={(e) => set("brideLast", e.target.value)} />
-          </Field>
-          <Field label="Prenume mire">
-            <Input className={input} value={data.groomFirst} onChange={(e) => set("groomFirst", e.target.value)} />
-          </Field>
-          <Field label="Nume mire">
-            <Input className={input} value={data.groomLast} onChange={(e) => set("groomLast", e.target.value)} />
-          </Field>
-        </Row>
-      </Card>
-
       <Card section={["parents"]} title="Părinții și nașii">
         <Field label="Etichetă părinți" hint="Cum sunt prezentați părinții">
           <Input className={input} value={data.parentsLabel} onChange={(e) => set("parentsLabel", e.target.value)} />
@@ -557,6 +606,19 @@ function PeopleTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
 function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
   return (
     <>
+      <Card title="Aspectul secțiunii „Detaliile evenimentului”" hint="Alege cum se arată cununia civilă, cununia religioasă și petrecerea în invitație.">
+        <DetailsLayoutPicker value={data.detailsLayout} onChange={(v) => set("detailsLayout", v)} />
+        {data.detailsLayout === "timeline" && (
+          <div className="space-y-5 border-t border-border pt-5">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Iconițele din linia de timp</p>
+              <p className="mt-1 text-xs text-muted-foreground">Alege ilustrația de lângă fiecare eveniment.</p>
+            </div>
+            <TimelineIcons data={data} set={set} />
+          </div>
+        )}
+      </Card>
+
       <Card section={["civil"]} title="Cununia civilă" hint="Lasă necompletată dacă nu o vrei în invitație.">
         <Field label="Denumire local">
           <PlaceSearch
@@ -957,6 +1019,219 @@ function PhotosPicker({ photos, onChange }: { photos: string[]; onChange: (v: st
   );
 }
 
+type PlaceKey = "civil" | "religious" | "party";
+const PLACE_ROWS: ReadonlyArray<readonly [PlaceKey, string]> = [
+  ["civil", "Cununia civilă"],
+  ["religious", "Cununia religioasă"],
+  ["party", "Petrecerea"],
+];
+const DEFAULT_ICON: Record<PlaceKey, IconKey> = { civil: "ring", religious: "pavilion", party: "cake" };
+const isOwnIcon = (v: string) => /^(data:|https?:|\/)/.test(v ?? "");
+
+/**
+ * The picture next to each ceremony in the timeline. Nothing is spread out on the page: each ceremony shows its
+ * current picture and three buttons. "Galerie" opens the drawings in a window; "Încarcă iconița ta" attaches
+ * the couple's own picture.
+ */
+function TimelineIcons({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
+  const [open, setOpen] = useState<PlaceKey | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const target = useRef<PlaceKey>("civil");
+  const valueOf = (k: PlaceKey) => (data[`${k}Icon` as "civilIcon"] as string) || DEFAULT_ICON[k];
+  const choose = (k: PlaceKey, v: string) => set(`${k}Icon` as "civilIcon", v);
+
+  const upload = async (f: File | undefined) => {
+    setError("");
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return setError("Alege o poză (PNG, JPG sau SVG).");
+    setBusy(true);
+    try {
+      const img = await prepareImage(f, { maxSide: 512, quality: 0.92, keepUnderBytes: 250 * 1024, png: true });
+      choose(target.current, img.url);
+      setOpen(null);
+    } catch {
+      setError("Nu am putut citi poza.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pickFile = (k: PlaceKey) => {
+    target.current = k;
+    fileRef.current?.click();
+  };
+  const preview = (v: string) =>
+    isOwnIcon(v) ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={v} alt="" className="h-full w-full object-contain" />
+    ) : (
+      <Illustration icon={v as IconKey} className="h-full w-full" />
+    );
+  const nameOf = (v: string) =>
+    isOwnIcon(v) ? "Iconița ta" : v.startsWith("c-") ? `${COLOR_ICON_OPTIONS.find((o) => o.id === v)?.label ?? ""} (colorat)` : (ICON_OPTIONS.find((o) => o.id === v)?.label ?? "");
+
+  return (
+    <div className="space-y-3">
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
+      {PLACE_ROWS.map(([k, label]) => {
+        const v = valueOf(k);
+        return (
+          <div key={k} className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-border bg-background p-2">{preview(v)}</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-serif text-lg leading-tight">{label}</p>
+              <p className="text-xs text-muted-foreground">{nameOf(v)}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" aria-expanded={open === k} onClick={() => setOpen(k)} className="h-auto rounded-[4px] px-4 py-2 shadow-none">
+                Galerie
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => pickFile(k)} className="h-auto rounded-[4px] px-4 py-2 shadow-none">
+                Încarcă iconița ta
+              </Button>
+              {isOwnIcon(v) && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => choose(k, DEFAULT_ICON[k])} className="h-auto px-3 py-2 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:bg-transparent hover:text-foreground">
+                  Șterge
+                </Button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="flex max-h-[88vh] w-full flex-col gap-0 rounded-2xl bg-background p-0 sm:max-w-2xl">
+          <div className="border-b border-border px-6 py-5 sm:px-8">
+            <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">{PLACE_ROWS.find(([k]) => k === open)?.[1]}</p>
+            <DialogTitle className="mt-1 font-serif text-3xl font-normal">Alege o iconiță</DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-muted-foreground">Apasă pe o ilustrație ca s-o folosești, sau încarcă iconița ta.</DialogDescription>
+          </div>
+          <div className="overflow-y-auto px-6 py-6 sm:px-8">
+            {[
+              { title: "Linie fină", options: ICON_OPTIONS, prefix: "" },
+              { title: "Colorate", options: COLOR_ICON_OPTIONS, prefix: "Colorat: " },
+            ].map((group) => (
+              <div key={group.title} className="mb-6">
+                <p className="mb-3 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{group.title}</p>
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                  {group.options.map((o) => {
+                    const chosen = open !== null && valueOf(open) === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        aria-label={group.prefix + o.label}
+                        aria-pressed={chosen}
+                        onClick={() => { if (open) choose(open, o.id); setOpen(null); }}
+                        className={`flex flex-col items-center gap-2 rounded-lg border-2 bg-card p-3 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+                          chosen ? "border-foreground" : "border-transparent hover:border-champagne"
+                        }`}
+                      >
+                        <Illustration icon={o.id} className="h-16 w-16" />
+                        <span className="text-xs text-muted-foreground">{o.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => open && pickFile(open)}
+              className="mt-2 h-auto w-full rounded-md border-dashed bg-secondary/30 p-5 font-normal text-muted-foreground shadow-none hover:border-champagne hover:bg-secondary/30 hover:text-foreground"
+            >
+              {busy ? "Se pregătește poza…" : "+ Încarcă iconița ta (PNG cu fundal transparent merge cel mai bine)"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+const LAYOUT_CHOICES: Array<{ id: Data["detailsLayout"]; title: string; text: string }> = [
+  { id: "stacked", title: "Una sub alta", text: "Cum este acum: fiecare pe centru, cu fundalul lui propriu." },
+  { id: "columns", title: "Pe orizontală", text: "Una după alta, în rând. Pe telefon se derulează lateral." },
+  { id: "timeline", title: "Linie de timp", text: "Cu linie în mijloc, text pe o parte și o ilustrație pe cealaltă." },
+];
+
+/** A tiny drawing of each layout, so the choice is visual. */
+function LayoutSketch({ kind }: { kind: Data["detailsLayout"] }) {
+  const bar = "rounded-full bg-current opacity-40";
+  if (kind === "columns") {
+    return (
+      <div className="flex h-16 items-center justify-center gap-3" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex flex-col items-center gap-1.5">
+            <div className={`h-1.5 w-9 ${bar}`} /><div className={`h-1 w-7 ${bar}`} /><div className={`h-1 w-8 ${bar}`} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (kind === "timeline") {
+    return (
+      <div className="relative mx-auto h-16 w-28" aria-hidden="true">
+        <div className="absolute inset-y-0 left-1/2 w-px bg-current opacity-40" />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className={`absolute flex w-full items-center ${i % 2 ? "flex-row-reverse" : ""}`} style={{ top: i * 22 }}>
+            <div className={`h-1.5 w-9 ${bar}`} style={{ marginInline: 6 }} />
+            <div className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-current" />
+            <div className="ml-auto h-3 w-3 rounded-sm border border-current opacity-50" style={{ marginInline: 6 }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-16 flex-col items-center justify-center gap-2" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex flex-col items-center gap-1">
+          <div className={`h-1.5 w-12 ${bar}`} /><div className={`h-1 w-9 ${bar}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailsLayoutPicker({ value, onChange }: { value: Data["detailsLayout"]; onChange: (v: Data["detailsLayout"]) => void }) {
+  const current = value === "columns" || value === "timeline" ? value : "stacked";
+  return (
+    <div>
+      <div role="radiogroup" aria-label="Aspectul detaliilor evenimentului" className="grid gap-3 sm:grid-cols-3">
+        {LAYOUT_CHOICES.map((c) => {
+          const on = c.id === current;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(c.id)}
+              className={`rounded-md border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${
+                on ? "border-foreground bg-card" : "border-border bg-card/60 hover:border-champagne"
+              }`}
+            >
+              <LayoutSketch kind={c.id} />
+              <p className="mt-3 font-serif text-lg">{c.title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{c.text}</p>
+            </button>
+          );
+        })}
+      </div>
+      {current !== "stacked" && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          La acest aspect cele trei evenimente formează un singur bloc, cu fundalul primei secțiuni din grup. Harta încorporată se arată doar la „Una sub alta" și „Pe orizontală"; la linia de timp rămâne linkul „Vezi hartă".
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const id = useId();
   return (
@@ -1080,7 +1355,7 @@ function ImagePicker({ value, onChange }: { value: string; onChange: (v: string)
                     }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+                    <img src={galleryThumb(src)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
                     {chosen && (
                       <span className="absolute right-2 top-2 rounded-full bg-foreground px-2.5 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
                         Aleasă

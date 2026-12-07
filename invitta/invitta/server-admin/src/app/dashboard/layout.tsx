@@ -80,7 +80,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       {hasInvite && !session?.paid && pathname !== "/dashboard/plata" && (
         <div className="border-b border-border bg-noir px-6 py-3 text-ivory print:hidden">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-sm">
-            <p>Invitația ta nu este activă încă: linkul pentru invitați și RSVP se deschid după plată.</p>
+            <p>{(session?.invitations.length ?? 0) > 1 ? "Această invitație nu este activă încă" : "Invitația ta nu este activă încă"}: linkul pentru invitați și RSVP se deschid după plată.</p>
             <Link href="/dashboard/plata" className="rounded-[4px] border border-ivory/60 px-4 py-1.5 text-xs uppercase tracking-[0.2em] hover:bg-ivory hover:text-noir">Plătește acum</Link>
           </div>
         </div>

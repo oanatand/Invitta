@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { createResetToken } from "@/lib/auth";
 import { json, parseBody, route } from "@/lib/http";
 import { sendMail } from "@/lib/mailer";
+import { publicBaseUrl } from "@/lib/url";
 
 const Body = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
 
@@ -19,7 +20,7 @@ export const POST = route(async (req) => {
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (user) {
     const token = await createResetToken(user);
-    const link = `${process.env.APP_URL || "http://localhost:3000"}/reset-password?token=${encodeURIComponent(token)}`;
+    const link = `${publicBaseUrl(req)}/reset-password?token=${encodeURIComponent(token)}`;
     try {
       await sendMail({
         to: user.email,

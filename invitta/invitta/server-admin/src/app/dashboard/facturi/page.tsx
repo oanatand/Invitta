@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { getDemo } from "@/lib/demos";
 import { useInvoices } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
@@ -24,6 +25,10 @@ function PaidNotice() {
 export default function Invoices() {
   const { data: invoices, isPending } = useInvoices();
   const session = useSession();
+  const modelOf = (id?: string | null) => {
+    const inv = session?.invitations.find((x) => x.id === id);
+    return inv && session && session.invitations.length > 1 ? getDemo(inv.modelSlug).model : "";
+  };
   return (
     <div className="mx-auto max-w-4xl px-6 py-16">
       <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">Contul tău</p>
@@ -35,7 +40,7 @@ export default function Invoices() {
         {invoices?.map((i) => (
           <div key={i.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-border py-6">
             <div>
-              <p className="font-serif text-xl">{i.plan}</p>
+              <p className="font-serif text-xl">{i.plan}{modelOf(i.invitationId) ? <span className="text-muted-foreground"> · {modelOf(i.invitationId)}</span> : null}</p>
               <p className="text-xs text-muted-foreground"><span data-no-translate>{i.number}</span> · {fmtDate(i.issuedAt)}</p>
             </div>
             <div className="flex items-center gap-6">

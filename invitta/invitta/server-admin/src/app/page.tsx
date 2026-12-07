@@ -16,9 +16,9 @@ export const metadata: Metadata = {
     title: "Invitta RSVP — Invitații digitale de nuntă",
     description: "Invitații digitale create cu eleganță. Momente speciale, împărtășite cu cei dragi.",
     type: "website",
-    images: [IMG.heroHands],
+    images: [IMG.heroLanding],
   },
-  twitter: { card: "summary_large_image", images: [IMG.heroHands] },
+  twitter: { card: "summary_large_image", images: [IMG.heroLanding] },
 };
 
 const steps = [
@@ -57,16 +57,18 @@ export default function Index() {
       {/* HERO */}
       <section className="relative min-h-[88vh] overflow-hidden">
         <img
-          src={IMG.heroHands}
-          alt="Mireasa și mirele întinzându-și mâinile unul spre celălalt"
-          width={735}
-          height={480}
-          className="absolute inset-0 h-full w-full object-cover object-center animate-[invitta-reveal_1.6s_ease-out_both]"
+          src={IMG.heroLanding}
+          alt="Buchet de bujori roz așezat pe parbrizul unei mașini de epocă"
+          width={2400}
+          height={1601}
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full object-cover object-[62%_center] animate-[invitta-reveal_1.6s_ease-out_both] md:object-center"
         />
+        {/* A very soft shade only where the text sits (bottom on a phone, left on a wide screen), so it stays readable over the chrome and the petals. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent md:bg-gradient-to-r md:from-black/50 md:via-black/15 md:to-transparent" />
         <div className="relative mx-auto flex min-h-[88vh] max-w-7xl flex-col justify-end px-6 pb-16 pt-32 md:justify-center md:pb-0">
-          <div className="max-w-xl animate-fade-up">
-            <Label className="!text-ivory/70">Atelier de invitații digitale</Label>
-            <h1 className="mt-8 font-serif text-5xl leading-[1.02] text-ivory sm:text-6xl lg:text-[5.5rem]">
+          <div className="max-w-xl animate-fade-up [text-shadow:0_1px_18px_rgba(0,0,0,0.4)]">
+            <h1 className="font-serif text-5xl leading-[1.02] text-ivory sm:text-6xl lg:text-[5.5rem]">
               Povestea voastră merită o invitație <em className="text-ivory/70">pe măsură.</em>
             </h1>
             <div className="mt-8 h-px w-16 bg-ivory/40" />

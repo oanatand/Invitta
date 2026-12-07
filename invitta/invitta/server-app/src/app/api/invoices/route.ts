@@ -1,10 +1,11 @@
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { invitations, invoices } from "@/db/schema";
+import { invoices } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { hasPaid, nextInvoiceNumber, PLANS } from "@/lib/billing";
+import { invitationHasPaid, nextInvoiceNumber, PLANS } from "@/lib/billing";
 import { ApiError, json, parseBody, route } from "@/lib/http";
+import { ownedInvitation } from "@/lib/ownership";
 
 export const GET = route(async () => {
   const user = await requireUser();
@@ -12,7 +13,7 @@ export const GET = route(async () => {
   return json({ invoices: rows });
 });
 
-const Body = z.object({ plan: z.literal("premium") });
+const Body = z.object({ plan: z.literal("premium"), invitationId: z.string() });
 
 /**
  * Checkout. The payment itself is simulated for now (no card is charged): confirming it issues the
@@ -21,11 +22,11 @@ const Body = z.object({ plan: z.literal("premium") });
  */
 export const POST = route(async (req) => {
   const user = await requireUser();
-  const { plan } = await parseBody(req, Body);
+  const { plan, invitationId } = await parseBody(req, Body);
 
-  const [inv] = await db.select({ id: invitations.id }).from(invitations).where(eq(invitations.userId, user.id)).limit(1);
-  if (!inv) throw new ApiError(409, "Alege mai întâi un model de invitație.");
-  if (await hasPaid(user.id)) throw new ApiError(409, "Ai plătit deja. Factura ta este în „Facturile mele”.");
+  // Each invitation is paid for separately; it must be one of the user's own.
+  const inv = await ownedInvitation(user.id, invitationId);
+  if (await invitationHasPaid(inv.id)) throw new ApiError(409, "Această invitație este deja plătită. Factura ei este în „Facturile mele”.");
 
   // --- real payment confirmation goes here ---
 
@@ -33,7 +34,7 @@ export const POST = route(async (req) => {
     try {
       const [invoice] = await db
         .insert(invoices)
-        .values({ userId: user.id, number: await nextInvoiceNumber(), plan: PLANS[plan].name, amountCents: PLANS[plan].amountCents, currency: "RON" })
+        .values({ userId: user.id, invitationId: inv.id, number: await nextInvoiceNumber(), plan: PLANS[plan].name, amountCents: PLANS[plan].amountCents, currency: "RON" })
         .returning();
       return json({ invoice }, { status: 201 });
     } catch (e) {

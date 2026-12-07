@@ -143,11 +143,15 @@ export function BurgundyHero({ data }: { data: Data }) {
     <section className="flex min-h-screen flex-col items-center justify-center px-6 py-20 text-center" style={{ color: CREAM }}>
       {data.heroImage && <LaceFrame photo={data.heroImage} alt="" />}
 
-      <h1 className="mt-12 text-5xl font-light uppercase leading-[1.1] tracking-[0.04em] sm:text-6xl" style={{ fontFamily: DIDONE }}>
+      <h1
+        className="mt-12 font-light uppercase leading-[1.1] tracking-[0.04em]"
+        style={{ fontFamily: DIDONE, fontSize: `calc(clamp(3rem, 8vw, 3.75rem) * ${Math.min(1.6, Math.max(0.6, (Number(data.headerFontSize) || 100) / 100))})` }}
+      >
         <span className="block">{data.brideFirst}</span>
         <span className="block text-4xl">&amp;</span>
         <span className="block">{data.groomFirst}</span>
       </h1>
+      {data.heroSmallShow !== false && data.heroSmall && <p className="mt-6 text-lg opacity-80">{data.heroSmall}</p>}
     </section>
   );
 }

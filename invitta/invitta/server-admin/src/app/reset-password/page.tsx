@@ -7,6 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -67,9 +68,8 @@ function ResetForm() {
     <form onSubmit={submit} className="mt-10 space-y-6" noValidate>
       <div className="space-y-2">
         <Label htmlFor="password" className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Parolă nouă</Label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="new-password"
           required
           value={pwd}
@@ -81,9 +81,8 @@ function ResetForm() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="confirm" className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Repetă parola nouă</Label>
-        <Input
+        <PasswordInput
           id="confirm"
-          type="password"
           autoComplete="new-password"
           required
           value={confirm}

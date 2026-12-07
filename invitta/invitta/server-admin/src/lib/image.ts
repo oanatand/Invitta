@@ -22,7 +22,7 @@ const readAsDataUrl = (f: Blob) =>
  */
 export async function prepareImage(
   file: File,
-  opts: { maxSide?: number; quality?: number; keepUnderBytes?: number } = {},
+  opts: { maxSide?: number; quality?: number; keepUnderBytes?: number; png?: boolean } = {},
 ): Promise<PreparedImage> {
   const maxSide = opts.maxSide ?? MAX_SIDE;
   const quality = opts.quality ?? 0.9;
@@ -55,7 +55,8 @@ export async function prepareImage(
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bmp, 0, 0, w, h);
   bmp.close();
-  const url = canvas.toDataURL("image/jpeg", quality);
+  // Icons and logos keep their transparent background: a PNG stays a PNG.
+  const url = opts.png && file.type === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", quality);
   // Never make a file bigger than it was while keeping its size.
   if (scale === 1 && url.length > original.length) return { url: original, width, height, resized: false };
   return { url, width: w, height: h, resized: true };

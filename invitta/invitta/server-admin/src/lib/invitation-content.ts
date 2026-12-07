@@ -72,7 +72,6 @@ const ALL_SECTIONS: Section[] = [
   { key: "parents", label: SECTION_LABELS.parents, enabled: false },
   { key: "quote", label: SECTION_LABELS.quote, enabled: false },
   { key: "gallery", label: SECTION_LABELS.gallery, enabled: false },
-  { key: "couple", label: SECTION_LABELS.couple, enabled: false },
   { key: "civil", label: SECTION_LABELS.civil, enabled: false },
   { key: "religious", label: SECTION_LABELS.religious, enabled: true },
   { key: "party", label: SECTION_LABELS.party, enabled: true },
@@ -91,7 +90,33 @@ function sectionsFor(modelSlug: string | undefined): Section[] {
 
 export const DEFAULT_SECTIONS: Section[] = sectionsFor(undefined);
 
-export type IconKey = "pavilion" | "cocktail" | "cloche" | "disco" | "toast" | "clock" | "ring" | "cake";
+/** Fonts the couple can set the cover names in (all loaded from Google Fonts in app/layout.tsx). */
+export const HEADER_FONTS: Array<{ id: string; label: string; family: string; group: "Elegante" | "De mână" | "Moderne" }> = [
+  { id: "cormorant", label: "Cormorant Garamond", family: '"Cormorant Garamond", serif', group: "Elegante" },
+  { id: "playfair", label: "Playfair Display", family: '"Playfair Display", serif', group: "Elegante" },
+  { id: "dmserif", label: "DM Serif Display", family: '"DM Serif Display", serif', group: "Elegante" },
+  { id: "bodoni", label: "Bodoni Moda", family: '"Bodoni Moda", serif', group: "Elegante" },
+  { id: "cinzel", label: "Cinzel", family: '"Cinzel", serif', group: "Elegante" },
+  { id: "marcellus", label: "Marcellus", family: '"Marcellus", serif', group: "Elegante" },
+  { id: "baskerville", label: "Libre Baskerville", family: '"Libre Baskerville", serif', group: "Elegante" },
+  { id: "lora", label: "Lora", family: '"Lora", serif', group: "Elegante" },
+  { id: "italianno", label: "Italianno", family: '"Italianno", cursive', group: "De mână" },
+  { id: "greatvibes", label: "Great Vibes", family: '"Great Vibes", cursive', group: "De mână" },
+  { id: "allura", label: "Allura", family: '"Allura", cursive', group: "De mână" },
+  { id: "pinyon", label: "Pinyon Script", family: '"Pinyon Script", cursive', group: "De mână" },
+  { id: "alexbrush", label: "Alex Brush", family: '"Alex Brush", cursive', group: "De mână" },
+  { id: "parisienne", label: "Parisienne", family: '"Parisienne", cursive', group: "De mână" },
+  { id: "dancing", label: "Dancing Script", family: '"Dancing Script", cursive', group: "De mână" },
+  { id: "sacramento", label: "Sacramento", family: '"Sacramento", cursive', group: "De mână" },
+  { id: "tangerine", label: "Tangerine", family: '"Tangerine", cursive', group: "De mână" },
+  { id: "montserrat", label: "Montserrat", family: '"Montserrat", sans-serif', group: "Moderne" },
+  { id: "josefin", label: "Josefin Sans", family: '"Josefin Sans", sans-serif', group: "Moderne" },
+  { id: "manrope", label: "Manrope", family: '"Manrope", sans-serif', group: "Moderne" },
+];
+export const HEADER_FONT_SIZE = { min: 60, max: 160, step: 5 } as const;
+
+export type IconKey = "pavilion" | "cocktail" | "cloche" | "disco" | "toast" | "clock" | "ring" | "cake" | "bouquet" | "church" | "books"
+  | "c-rings" | "c-church" | "c-bouquet" | "c-cake" | "c-champagne" | "c-cocktail" | "c-dinner" | "c-disco" | "c-camera" | "c-heart";
 export const ICON_OPTIONS: Array<{ id: IconKey; label: string }> = [
   { id: "pavilion", label: "Ceremonie" },
   { id: "ring", label: "Verighete" },
@@ -101,7 +126,26 @@ export const ICON_OPTIONS: Array<{ id: IconKey; label: string }> = [
   { id: "cake", label: "Tort" },
   { id: "toast", label: "Toast" },
   { id: "clock", label: "Ceas" },
+  { id: "bouquet", label: "Buchet" },
+  { id: "church", label: "Biserică" },
+  { id: "books", label: "Cărți" },
 ];
+
+/** Coloured flat illustrations (they keep their own colours instead of following the text colour). */
+export const COLOR_ICON_OPTIONS: Array<{ id: IconKey; label: string }> = [
+  { id: "c-rings", label: "Verighete" },
+  { id: "c-church", label: "Biserică" },
+  { id: "c-bouquet", label: "Buchet" },
+  { id: "c-cake", label: "Tort" },
+  { id: "c-champagne", label: "Șampanie" },
+  { id: "c-cocktail", label: "Cocktail" },
+  { id: "c-dinner", label: "Cină" },
+  { id: "c-disco", label: "Dans" },
+  { id: "c-camera", label: "Foto" },
+  { id: "c-heart", label: "Inimă" },
+];
+/** True for the coloured drawings. */
+export const isColorIcon = (k: string) => k.startsWith("c-");
 
 /** One stop on the evening timeline. */
 export type ScheduleItem = { time: string; title: string; desc: string; icon: IconKey };
@@ -114,12 +158,25 @@ export type InvitationContent = {
   heroImage: string;
   heroIntro: string;
   heroSmall: string;
+  /** Show the small line under the intro on the cover (it can be hidden without losing the text). */
+  heroSmallShow: boolean;
   brideFirst: string;
   brideLast: string;
   groomFirst: string;
   groomLast: string;
   headerFont: string;
+  /** Size of the cover text (names and title) as a percentage of the design's own size. */
+  headerFontSize: number;
   headerReplacement: string;
+  // side menu of the invitation: the title at the top and the name of each link
+  navTitle: string;
+  /** Show the title (and the date under it) in the top-left corner. */
+  navTitleShow: boolean;
+  navStory: string;
+  navWhen: string;
+  navWhere: string;
+  navProgram: string;
+  navRsvp: string;
   // countdown
   date: string;
   time: string;
@@ -135,6 +192,12 @@ export type InvitationContent = {
   civilCity: string;
   /** Google Maps place id picked in the editor (empty = typed by hand). */
   civilPlaceId: string;
+  /** How "Detaliile evenimentului" is laid out: one under another, in a horizontal row, or as an illustrated timeline. */
+  detailsLayout: "stacked" | "columns" | "timeline";
+  /** The picture next to each ceremony in the timeline layout: a drawing key from the gallery (IconKey) or the couple's own image (data URL or link). */
+  civilIcon: string;
+  religiousIcon: string;
+  partyIcon: string;
   /** Show the map itself in the invitation instead of the "Vezi hartă" button. */
   civilShowMap: boolean;
   civilDate: string;
@@ -192,11 +255,20 @@ export const DEFAULT_CONTENT: InvitationContent = {
   heroImage: IMG.hero,
   heroIntro: "Vă invităm la nunta noastră",
   heroSmall: "♡",
+  heroSmallShow: true,
   brideFirst: "Ioana",
   brideLast: "",
   groomFirst: "Andrei",
   groomLast: "",
   headerFont: "cormorant",
+  headerFontSize: 100,
+  navTitle: "Nunta noastră",
+  navTitleShow: true,
+  navStory: "Ce?",
+  navWhen: "Când?",
+  navWhere: "Unde?",
+  navProgram: "Program",
+  navRsvp: "Confirmare",
   headerReplacement: "Ioana & Andrei",
   date: "2027-06-12",
   time: "17:00",
@@ -209,6 +281,10 @@ export const DEFAULT_CONTENT: InvitationContent = {
   civilAddress: "",
   civilCity: "",
   civilPlaceId: "",
+  detailsLayout: "stacked",
+  civilIcon: "ring",
+  religiousIcon: "pavilion",
+  partyIcon: "cake",
   civilShowMap: false,
   civilDate: "",
   religiousVenue: "Biserica Sfinții Apostoli Petru și Pavel",
@@ -321,7 +397,7 @@ export function startingContent(modelSlug: string | undefined): InvitationConten
   if (modelSlug === MIDNIGHT_SLUG) {
     return {
       ...DEFAULT_CONTENT,
-      heroImage: IMG.heroHands,
+      heroImage: MODEL_IMAGES[MIDNIGHT_SLUG],
       scheduleTitle: "Seara",
       scheduleNote: "Drumul de la biserică până la locația petrecerii durează zece minute, iar vremea poate fi răcoroasă.",
     };
@@ -330,6 +406,7 @@ export function startingContent(modelSlug: string | undefined): InvitationConten
     return {
       ...DEFAULT_CONTENT,
       heroImage: MODEL_IMAGES[BURGUNDY_SLUG],
+      thanksImage: "/images/gallery/g26.jpg",
       scheduleTitle: "Program",
       scheduleNote: "",
       schedule: [

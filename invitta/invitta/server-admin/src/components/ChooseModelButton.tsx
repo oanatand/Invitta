@@ -9,7 +9,7 @@ const style =
   "h-auto rounded-[4px] border-collection-ink bg-collection-ink px-4 py-2.5 text-[11px] font-normal uppercase tracking-[0.14em] text-collection-light shadow-none hover:bg-transparent hover:text-collection-ink";
 
 /**
- * "Alege invitația" on a design card. Signed in: makes it the couple's invitation and opens the editor.
+ * "Alege invitația" on a design card. Signed in: creates a new invitation of its own (a second one sits beside the first) and opens it.
  * Signed out: sends the visitor to create an account first.
  */
 export function ChooseModelButton({ slug }: { slug: string }) {
@@ -23,7 +23,8 @@ export function ChooseModelButton({ slug }: { slug: string }) {
         type="button"
         variant="outline"
         disabled={choose.isPending}
-        onClick={() => choose.mutate(slug, { onSuccess: () => router.push(session.paid ? "/dashboard/invitatie" : "/dashboard/plata") })}
+        // A first invitation is paid for up front; a further one is set up first and paid for afterwards.
+        onClick={() => choose.mutate(slug, { onSuccess: () => router.push(session.hasInvite ? "/dashboard/invitatie" : "/dashboard/plata") })}
         className={style}
       >
         Alege invitația

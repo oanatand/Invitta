@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api, type InvoiceRow } from "@/lib/api";
+import { getDemo } from "@/lib/demos";
 import { qk } from "@/lib/queries";
 import { ME_KEY, useSession } from "@/lib/session";
 
@@ -24,8 +25,12 @@ export default function Payment() {
     if (session?.paid) router.replace("/dashboard/invitatie");
   }, [session?.paid, router]);
 
+  const invitationId = session?.invitation?.id ?? "";
+  const modelName = session?.invitation ? getDemo(session.invitation.modelSlug).model : "";
+  const several = (session?.invitations.length ?? 0) > 1;
+
   const pay = useMutation({
-    mutationFn: (p: PlanId) => api<{ invoice: InvoiceRow }>("/invoices", { body: { plan: p } }),
+    mutationFn: (p: PlanId) => api<{ invoice: InvoiceRow }>("/invoices", { body: { plan: p, invitationId } }),
     onSuccess: async () => {
       await Promise.all([qc.invalidateQueries({ queryKey: ME_KEY }), qc.invalidateQueries({ queryKey: qk.invoices })]);
       router.push("/dashboard/invitatie?plata=ok");
@@ -40,7 +45,7 @@ export default function Payment() {
       <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">Ultimul pas</p>
       <h1 className="mt-3 font-serif text-5xl">Activează invitația</h1>
       <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground">
-        După plată, linkul pentru invitați și confirmările RSVP se activează, iar factura ta apare în „Facturile mele”.
+        {several && modelName ? <>Plătești invitația <span className="text-foreground">{modelName}</span> (fiecare invitație se plătește separat). </> : null}După plată, linkul pentru invitați și confirmările RSVP se activează, iar factura ta apare în „Facturile mele”.
       </p>
 
       <div className="mt-10 rounded-md border border-foreground bg-card p-8">

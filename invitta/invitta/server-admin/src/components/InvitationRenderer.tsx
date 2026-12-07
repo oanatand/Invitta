@@ -13,8 +13,12 @@ import { HeroTimer, useCountdown } from "@/components/HeroTimer";
 import { mapsEmbedUrl, mapsUrl } from "@/lib/maps";
 import {
   BURGUNDY_SLUG,
+  HEADER_FONTS,
+  HEADER_FONT_SIZE,
   MIDNIGHT_SLUG,
   withDefaults,
+  isColorIcon,
+  type IconKey,
   type InvitationContent,
   type MenuCourse,
   type ScheduleItem,
@@ -23,11 +27,12 @@ import {
 type Section = { key: string; label: string; enabled: boolean; bgImage?: string; bgColor?: string };
 type Data = Record<string, any> & { sections?: Section[] };
 
-const FONT_MAP: Record<string, string> = {
-  cormorant: '"Cormorant Garamond", serif',
-  playfair: '"Playfair Display", serif',
-  italianno: '"Italianno", cursive',
-  dmserif: '"DM Serif Display", serif',
+const FONT_MAP: Record<string, string> = Object.fromEntries(HEADER_FONTS.map((f) => [f.id, f.family]));
+
+/** The cover text size the couple chose (60–160 %), as a multiplier. */
+const headerScale = (d: Data) => {
+  const n = Number(d.headerFontSize);
+  return Number.isFinite(n) && n > 0 ? Math.min(HEADER_FONT_SIZE.max, Math.max(HEADER_FONT_SIZE.min, n)) / 100 : 1;
 };
 
 const SCRIPT_FONT = '"Italianno", "Great Vibes", cursive';
@@ -112,31 +117,47 @@ export function InvitationRenderer({
   );
 }
 
+/** The invitation's menu: the title at the top, the links down the left side (names are the couple's own). */
 function TopNav({ data, has, showClose, backHref }: { data: Data; has: (k: string) => boolean; showClose: boolean; backHref: string }) {
+  const links = [
+    has("story") && { href: "#ce", label: data.navStory || "Ce?" },
+    (has("countdown") || has("hero")) && { href: "#cand", label: data.navWhen || "Când?" },
+    (has("civil") || has("religious") || has("party")) && { href: "#unde", label: data.navWhere || "Unde?" },
+    has("schedule") && { href: "#program", label: data.navProgram || "Program" },
+    has("rsvp") && { href: "#confirmare", label: data.navRsvp || "Confirmare" },
+  ].filter(Boolean) as { href: string; label: string }[];
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 px-6 sm:px-10 py-5 flex items-center justify-between">
-      <div className="text-ivory">
-        <div className="font-serif text-lg sm:text-xl">{data.navTitle || "Nunta noastră"}</div>
-        <div className="italic text-xs opacity-80 mt-0.5" style={{ fontFamily: SCRIPT_FONT, fontSize: 14 }}>
-          {data.dateLabel || ""}
-        </div>
+    <>
+      <div className="fixed top-0 left-0 right-0 z-50 px-6 sm:px-10 py-5 flex items-center justify-between pointer-events-none">
+        {data.navTitleShow !== false ? (
+          <div className="text-ivory [text-shadow:0_1px_12px_rgba(0,0,0,0.45)]">
+            <div className="font-serif text-lg sm:text-xl">{data.navTitle}</div>
+            <div className="italic text-xs opacity-80 mt-0.5" style={{ fontFamily: SCRIPT_FONT, fontSize: 14 }}>
+              {data.dateLabel || ""}
+            </div>
+          </div>
+        ) : <span />}
+        {showClose ? (
+          <CloseLink
+            href={backHref}
+            className="pointer-events-auto h-8 w-8 rounded-full flex items-center justify-center text-ivory/80 hover:text-ivory transition text-lg"
+          />
+        ) : <span className="h-8 w-8" />}
       </div>
-      <nav className="hidden sm:flex items-center gap-10 text-sm tracking-wide text-ivory">
-        {has("story") && <a href="#ce" className="hover:opacity-70 transition">Ce?</a>}
-        {(has("countdown") || has("hero")) && <a href="#cand" className="hover:opacity-70 transition">Când?</a>}
-        {(has("civil") || has("religious") || has("party")) && (
-          <a href="#unde" className="hover:opacity-70 transition">Unde?</a>
-        )}
-        {has("schedule") && <a href="#program" className="hover:opacity-70 transition">Program</a>}
-        {has("rsvp") && <a href="#confirmare" className="hover:opacity-70 transition">Confirmare</a>}
-      </nav>
-      {showClose ? (
-      <CloseLink
-        href={backHref}
-        className="h-8 w-8 rounded-full flex items-center justify-center text-ivory/80 hover:text-ivory transition text-lg"
-      />
-      ) : <span className="h-8 w-8" />}
-    </div>
+      {links.length > 0 && (
+        <nav
+          aria-label="Meniu invitație"
+          className="fixed left-6 top-1/2 z-50 hidden -translate-y-1/2 flex-col gap-1 border-l border-ivory/40 text-ivory sm:flex lg:left-10 [text-shadow:0_1px_12px_rgba(0,0,0,0.5)]"
+        >
+          {links.map((l) => (
+            <a key={l.href} href={l.href} className="group relative -ml-px border-l border-transparent py-2 pl-5 text-sm tracking-wide opacity-80 transition hover:border-ivory hover:opacity-100">
+              <span aria-hidden="true" className="absolute -left-[3px] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-ivory/70 transition group-hover:scale-125 group-hover:bg-ivory" />
+              {l.label}
+            </a>
+          ))}
+        </nav>
+      )}
+    </>
   );
 }
 
@@ -237,25 +258,34 @@ function SectionInner({ section, data, slug }: { section: Section; data: Data; s
   }
 }
 
-/* Render the combined "Detaliile evenimentului" once, only for the first
-   enabled place key, so we don't get three duplicate sections. */
+const isPlace = (k: string) => ["civil", "religious", "party"].includes(k);
+
+/**
+ * "Detaliile evenimentului" has three layouts (chosen in the editor):
+ * - stacked (the default): every ceremony is its own section, one under another, each with its own background;
+ * - columns / timeline: the ceremonies that follow each other form one block (one background, the first one's).
+ */
 function EventDetailsAnchor({ data, sectionKey }: { data: Data; sectionKey: string }) {
-  const isPlace = (k: string) => ["civil", "religious", "party"].includes(k);
   const enabled = ((data.sections ?? []) as Section[]).filter((s) => s.enabled);
-  if (!enabled.some((s) => s.key === sectionKey)) return null;
-  // The first ceremony carries the "Detaliile evenimentului" title; each one keeps its own background.
-  const first = enabled.find((s) => isPlace(s.key))?.key === sectionKey;
-  return <EventDetailsSection data={data} places={[sectionKey]} withTitle={first} />;
+  const idx = enabled.findIndex((s) => s.key === sectionKey);
+  if (idx < 0) return null;
+  const layout = data.detailsLayout === "columns" || data.detailsLayout === "timeline" ? data.detailsLayout : "stacked";
+  if (layout === "stacked") {
+    const first = enabled.find((s) => isPlace(s.key))?.key === sectionKey;
+    return <EventDetailsSection data={data} places={[sectionKey]} withTitle={first} layout="stacked" />;
+  }
+  if (idx > 0 && isPlace(enabled[idx - 1].key)) return null; // belongs to the block above
+  const run: string[] = [];
+  for (let i = idx; i < enabled.length && isPlace(enabled[i].key); i++) run.push(enabled[i].key);
+  const firstRun = !enabled.slice(0, idx).some((s) => isPlace(s.key));
+  return <EventDetailsSection data={data} places={run} withTitle={firstRun} layout={layout} />;
 }
 
 /* ============================ Hero ============================ */
 
 function HeroSection({ data }: { data: Data }) {
   const font = FONT_MAP[data.headerFont] ?? FONT_MAP.cormorant;
-  const names =
-    data.headerReplacement ||
-    [data.brideFirst, data.groomFirst].filter(Boolean).join(" și ") ||
-    "Olivia și Albert";
+  const names = [data.brideFirst, data.groomFirst].filter(Boolean).join(" & ") || "Olivia & Albert";
 
   return (
     <section id="ce" className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center text-center px-6" style={{ background: bgOf(data) }}>
@@ -265,16 +295,16 @@ function HeroSection({ data }: { data: Data }) {
       )}
       <div className={`relative z-10 animate-fade-in pt-24 pb-16 ${data.__lightHero ? "text-noir" : "text-ivory [text-shadow:0_1px_18px_rgba(0,0,0,0.45)]"}`}>
         <p className="text-[11px] uppercase tracking-[0.4em] opacity-90">{data.heroIntro}</p>
-        {data.heroSmall && <p className="mt-3 text-lg opacity-80">{data.heroSmall}</p>}
+        {data.heroSmallShow !== false && data.heroSmall && <p className="mt-3 text-lg opacity-80">{data.heroSmall}</p>}
 
         <h1
-          className={`mt-10 text-6xl sm:text-7xl md:text-8xl ${data.__lightHero ? "text-noir" : "text-white"}`}
-          style={{ fontFamily: SCRIPT_FONT, lineHeight: 1 }}
+          className={`mt-10 ${data.__lightHero ? "text-noir" : "text-white"}`}
+          style={{ fontFamily: SCRIPT_FONT, lineHeight: 1, fontSize: `calc(clamp(3.75rem, 9vw, 6rem) * ${headerScale(data)})` }}
         >
           {data.heroTitle || "Ne căsătorim!"}
         </h1>
 
-        <p className="mt-10 text-4xl leading-tight sm:text-5xl md:text-6xl" style={{ fontFamily: font }}>
+        <p className="mt-10 leading-tight" style={{ fontFamily: font, fontSize: `calc(clamp(2.25rem, 6vw, 3.75rem) * ${headerScale(data)})` }}>
           {names}
         </p>
       </div>
@@ -471,7 +501,18 @@ function ParentsSection({ data }: { data: Data }) {
 
 /* ============================ Event details ("Unde?") ============================ */
 
-function EventDetailsSection({ data, places, withTitle = true }: { data: Data; places: string[]; withTitle?: boolean }) {
+
+function EventDetailsSection({
+  data,
+  places,
+  withTitle = true,
+  layout = "stacked",
+}: {
+  data: Data;
+  places: string[];
+  withTitle?: boolean;
+  layout?: "stacked" | "columns" | "timeline";
+}) {
   const day = eventDayLabel(data.date);
   const place = (title: string, k: "civil" | "religious" | "party") => ({
     key: k,
@@ -488,7 +529,57 @@ function EventDetailsSection({ data, places, withTitle = true }: { data: Data; p
     religious: place("Cununia religioasă", "religious"),
     party: place("Petrecerea", "party"),
   } as const;
+  type P = (typeof map)[keyof typeof map];
   const items = places.map((k) => map[k as keyof typeof map]).filter((p) => p && (p.venue || p.address || p.time));
+
+  /** The map: the embedded map if the couple asked for it, otherwise the "Vezi hartă" button. */
+  const mapPart = (p: P) =>
+    mapsUrl(p) && p.showMap && mapsEmbedUrl(p) ? (
+      <div className="mt-7">
+        <iframe
+          src={mapsEmbedUrl(p)!}
+          title={`Harta: ${p.title}`}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+          className="aspect-[4/3] w-full rounded-[4px] border-0 bg-black/10"
+        />
+        <a href={mapsUrl(p)!} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs uppercase tracking-[0.25em] underline underline-offset-4 opacity-80 hover:opacity-100">
+          Deschide în Google Maps
+        </a>
+      </div>
+    ) : (
+      mapsUrl(p) && (
+        <a
+          href={mapsUrl(p)!}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-7 inline-block rounded-[4px] px-7 py-3 text-xs uppercase tracking-[0.25em] transition-opacity hover:opacity-85"
+          style={{ background: "var(--sec-fg)", color: "var(--sec-bg)" }}
+        >
+          Vezi hartă
+        </a>
+      )
+    );
+
+  /** One ceremony as centred text (the stacked and the horizontal layouts). */
+  const body = (p: P, titleSize: string) => (
+    <>
+      <h3 {...H(data, "", titleSize)}>{p.title}</h3>
+      {(day || p.time) && (
+        <div className="mt-6">
+          {day && <div className="font-serif text-2xl">{day}</div>}
+          {p.time && <div className="mt-1 font-serif text-xl opacity-85">{`Ora ${p.time}`}</div>}
+        </div>
+      )}
+      <div className="mt-5 font-serif leading-7">
+        {p.venue && <div className="text-2xl leading-snug">{p.venue}</div>}
+        {p.address && <div className="mt-1 text-lg opacity-85">{p.address}</div>}
+        {p.city && <div className="text-lg opacity-85">{p.city}</div>}
+      </div>
+      {mapPart(p)}
+    </>
+  );
 
   return (
     <section id={withTitle ? "unde" : undefined} className={`relative px-6 ${withTitle ? "py-24 sm:py-28" : "py-16 sm:py-20"}`}>
@@ -499,51 +590,73 @@ function EventDetailsSection({ data, places, withTitle = true }: { data: Data; p
           </h2>
         )}
 
-        <div className={`mx-auto max-w-xl ${withTitle ? "mt-14" : ""}`}>
-          {items.map((p, i) => (
-            <div key={p.key} className={`text-center ${i > 0 ? "mt-14 border-t border-current/15 pt-14" : ""}`}>
-              <h3 {...H(data, "", "text-5xl")}>{p.title}</h3>
-              {(day || p.time) && (
-                <div className="mt-6">
-                  {day && <div className="font-serif text-2xl">{day}</div>}
-                  {p.time && <div className="mt-1 font-serif text-xl opacity-85">{`Ora ${p.time}`}</div>}
-                </div>
-              )}
-              <div className="mt-5 font-serif leading-7">
-                {p.venue && <div className="text-2xl leading-snug">{p.venue}</div>}
-                {p.address && <div className="mt-1 text-lg opacity-85">{p.address}</div>}
-                {p.city && <div className="text-lg opacity-85">{p.city}</div>}
+        {layout === "stacked" && (
+          <div className={`mx-auto max-w-xl ${withTitle ? "mt-14" : ""}`}>
+            {items.map((p, i) => (
+              <div key={p.key} className={`text-center ${i > 0 ? "mt-14 border-t border-current/15 pt-14" : ""}`}>
+                {body(p, "text-5xl")}
               </div>
-              {mapsUrl(p) && p.showMap && mapsEmbedUrl(p) ? (
-                <div className="mt-7">
-                  <iframe
-                    src={mapsEmbedUrl(p)!}
-                    title={`Harta: ${p.title}`}
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    allowFullScreen
-                    className="aspect-[4/3] w-full rounded-[4px] border-0 bg-black/10"
-                  />
-                  <a href={mapsUrl(p)!} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs uppercase tracking-[0.25em] underline underline-offset-4 opacity-80 hover:opacity-100">
-                    Deschide în Google Maps
-                  </a>
+            ))}
+          </div>
+        )}
+
+        {layout === "columns" && (
+          // Side by side on a wide screen; on a phone a row you swipe through, one ceremony at a time.
+          <div
+            className={`${withTitle ? "mt-14" : ""} -mx-6 flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-4 md:mx-0 md:grid md:gap-0 md:overflow-visible md:px-0 md:pb-0 md:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]`}
+            style={{ ["--n" as string]: Math.max(items.length, 1) } as React.CSSProperties}
+          >
+            {items.map((p, i) => (
+              <div key={p.key} className={`min-w-[82%] snap-center text-center md:min-w-0 md:px-6 ${i > 0 ? "md:border-l md:border-current/15" : ""}`}>
+                {body(p, "text-4xl sm:text-5xl")}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {layout === "timeline" && (
+          <ol className={`relative mx-auto max-w-3xl ${withTitle ? "mt-14" : ""}`}>
+            <div aria-hidden="true" className="absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 bg-current opacity-30" />
+            {items.map((p, i) => {
+              const textLeft = i % 2 === 0; // text on the left (right-aligned) with the picture on the right, then the other way round
+              const text = (
+                <div className={textLeft ? "text-right" : "text-left"}>
+                  {day && <p className="font-serif text-base leading-snug opacity-85 sm:text-lg">{`${day},`}</p>}
+                  {p.time && <p className="font-serif text-base leading-snug opacity-85 sm:text-lg">{`Ora ${p.time}`}</p>}
+                  <h3 className="mt-1 font-serif text-xl font-semibold uppercase leading-tight tracking-wide sm:text-2xl">{p.title}</h3>
+                  {p.venue && <p className="mt-4 font-serif text-base leading-snug sm:text-lg">{p.venue}</p>}
+                  {(p.address || p.city) && (
+                    <p className="mt-1 font-serif text-sm leading-relaxed opacity-70 sm:text-base">{[p.address, p.city].filter(Boolean).join(", ")}</p>
+                  )}
+                  {mapsUrl(p) && (
+                    <a href={mapsUrl(p)!} target="_blank" rel="noreferrer" className="mt-4 inline-block font-serif text-base underline decoration-current/40 underline-offset-[6px] transition-opacity hover:opacity-70">
+                      Vezi hartă
+                    </a>
+                  )}
                 </div>
-              ) : (
-                mapsUrl(p) && (
-                  <a
-                    href={mapsUrl(p)!}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-7 inline-block rounded-[4px] px-7 py-3 text-xs uppercase tracking-[0.25em] transition-opacity hover:opacity-85"
-                    style={{ background: "var(--sec-fg)", color: "var(--sec-bg)" }}
-                  >
-                    Vezi hartă
-                  </a>
-                )
-              )}
-            </div>
-          ))}
-        </div>
+              );
+              const art = (
+                <div className={`flex ${textLeft ? "justify-start" : "justify-end"}`}>
+                  {/^(data:|https?:|\/)/.test(String(data[`${p.key}Icon`] ?? "")) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={data[`${p.key}Icon`] as string} alt="" className="h-24 w-24 object-contain sm:h-36 sm:w-36" />
+                  ) : (
+                    <Illustration
+                      icon={(data[`${p.key}Icon`] as IconKey) || "clock"}
+                      className={`h-24 w-24 sm:h-36 sm:w-36 ${isColorIcon(String(data[`${p.key}Icon`])) ? "" : "opacity-80"}`}
+                    />
+                  )}
+                </div>
+              );
+              return (
+                <li key={p.key} className="relative grid grid-cols-2 items-center gap-x-6 py-10 sm:gap-x-14">
+                  <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current" />
+                  {textLeft ? <>{text}{art}</> : <>{art}{text}</>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
     </section>
   );

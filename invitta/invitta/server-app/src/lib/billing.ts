@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { invoices, invitations } from "@/db/schema";
+import { invoices } from "@/db/schema";
 
 /** Plans are priced here, never taken from the client. Amounts are in bani (RON cents). */
 export const PLANS = {
@@ -8,19 +8,15 @@ export const PLANS = {
 } as const;
 export type PlanId = keyof typeof PLANS;
 
-/** A couple has paid once an invoice exists for the account. */
-export async function hasPaid(userId: string): Promise<boolean> {
-  const [row] = await db.select({ n: count() }).from(invoices).where(eq(invoices.userId, userId));
-  return (row?.n ?? 0) > 0;
+/** Every invitation is paid for on its own: it is live once an invoice points at it. */
+export async function paidInvitationIds(userId: string): Promise<Set<string>> {
+  const rows = await db.select({ id: invoices.invitationId }).from(invoices).where(eq(invoices.userId, userId));
+  return new Set(rows.flatMap((r) => (r.id ? [r.id] : [])));
 }
 
-/** Same check, from an invitation id (used by the public pages guests open). */
-export async function invitationOwnerHasPaid(invitationId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(invitations)
-    .innerJoin(invoices, eq(invoices.userId, invitations.userId))
-    .where(eq(invitations.id, invitationId));
+/** Same check for one invitation (used by the public pages guests open). */
+export async function invitationHasPaid(invitationId: string): Promise<boolean> {
+  const [row] = await db.select({ n: count() }).from(invoices).where(eq(invoices.invitationId, invitationId));
   return (row?.n ?? 0) > 0;
 }
 
