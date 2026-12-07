@@ -26,6 +26,10 @@ export default function Payment() {
   }, [session?.paid, router]);
 
   const invitationId = session?.invitation?.id ?? "";
+  // Nothing to pay for (no invitation, e.g. after deleting them all): back to the page that offers a model.
+  useEffect(() => {
+    if (session && !session.hasInvite) router.replace("/dashboard/invitatii");
+  }, [session, router]);
   const modelName = session?.invitation ? getDemo(session.invitation.modelSlug).model : "";
   const several = (session?.invitations.length ?? 0) > 1;
 

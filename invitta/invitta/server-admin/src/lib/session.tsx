@@ -70,7 +70,7 @@ function toSession(me: MeResponse | undefined, activeId: string | null): Session
 }
 
 /** `loading` is true until the first /auth/me answer arrives (so pages can avoid a signed-out flash). */
-export function useSessionState(): { session: Session | null; loading: boolean } {
+export function useSessionState(): { session: Session | null; loading: boolean; failed: boolean } {
   const q = useQuery({
     queryKey: ME_KEY,
     queryFn: () => api<MeResponse>("/auth/me"),
@@ -80,7 +80,8 @@ export function useSessionState(): { session: Session | null; loading: boolean }
   // (the profile page's setForm effect looped forever: "Maximum update depth exceeded").
   const activeId = useActiveId();
   const session = useMemo(() => toSession(q.data, activeId), [q.data, activeId]);
-  return { session, loading: q.isPending };
+  // `failed`: the server did not answer properly (not the same as "signed out", which is a normal answer).
+  return { session, loading: q.isPending, failed: q.isError };
 }
 
 export function useSession(): Session | null {
