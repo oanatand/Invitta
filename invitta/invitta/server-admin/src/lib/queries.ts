@@ -54,6 +54,8 @@ export const useReport = (id?: string, filters: ReportFilters = {}) =>
     enabled: !!id,
     // While a new filter combination loads, keep showing the previous numbers of the same event.
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === id ? prev : undefined),
+    // Like stats and the RSVP list: new answers show up on their own; the active filters stay in the key.
+    ...LIVE,
   });
 
 export const useInvitation = (id?: string) =>
