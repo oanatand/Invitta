@@ -62,13 +62,8 @@ export default function Payment() {
           <span className="text-sm text-muted-foreground">Total de plată</span>
           <span className="font-serif text-3xl">{`${chosen.price} lei`}</span>
         </div>
-        <Alert className="mt-6">
-          <AlertDescription>
-            Mod demonstrativ: plata este simulată și nu se percepe nicio sumă. Factura se emite la fel ca la o plată reală.
-          </AlertDescription>
-        </Alert>
         {pay.error && (
-          <Alert variant="destructive" className="mt-4">
+          <Alert variant="destructive" className="mt-6">
             <AlertDescription>{pay.error.message}</AlertDescription>
           </Alert>
         )}
