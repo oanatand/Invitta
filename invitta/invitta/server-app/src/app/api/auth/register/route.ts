@@ -9,6 +9,8 @@ const Body = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(8).max(200),
+  // The terms and the privacy policy must be accepted to create an account.
+  acceptTerms: z.literal(true, { error: "Trebuie să accepți Termenii și condițiile și Politica de confidențialitate." }),
 });
 
 export const POST = route(async (req) => {

@@ -65,8 +65,11 @@ export const ME_KEY = ["me"] as const;
 
 function toSession(me: MeResponse | undefined, activeId: string | null): Session | null {
   if (!me?.user) return null;
-  const invitation = me.invitations.find((i) => i.id === activeId) ?? me.invitations.at(-1) ?? null;
-  return { ...me.user, hasInvite: me.invitations.length > 0, paid: invitation?.paid === true, invitation, invitations: me.invitations };
+  // Each invitation carries its own paid flag. An older server only sent one for the whole account: honour it, so a
+  // paid invitation is never shown as unpaid while the two sides are being updated.
+  const invitations = me.invitations.map((i) => ({ ...i, paid: i.paid ?? me.paid === true }));
+  const invitation = invitations.find((i) => i.id === activeId) ?? invitations.at(-1) ?? null;
+  return { ...me.user, hasInvite: invitations.length > 0, paid: invitation?.paid === true, invitation, invitations };
 }
 
 /** `loading` is true until the first /auth/me answer arrives (so pages can avoid a signed-out flash). */
@@ -99,7 +102,7 @@ export function useAuthActions() {
     onSuccess: setMe,
   });
   const register = useMutation({
-    mutationFn: (b: { name: string; email: string; password: string }) =>
+    mutationFn: (b: { name: string; email: string; password: string; acceptTerms: true }) =>
       api<MeResponse>("/auth/register", { body: b }),
     onSuccess: setMe,
   });

@@ -340,6 +340,9 @@ export default function Index() {
             <a href="#colectii" className="hover:text-foreground">Colecții</a>
             <a href="#features" className="hover:text-foreground">Experiența</a>
             <a href="#pricing" className="hover:text-foreground">Prețuri</a>
+            <Link href="/termeni" className="hover:text-foreground">Termeni</Link>
+            <Link href="/confidentialitate" className="hover:text-foreground">Confidențialitate</Link>
+            <Link href="/cookie-uri" className="hover:text-foreground">Cookie-uri</Link>
           </div>
           <p className="text-[11px] uppercase tracking-[0.25em] text-muted-foreground">© {new Date().getFullYear()} Invitta RSVP</p>
         </div>

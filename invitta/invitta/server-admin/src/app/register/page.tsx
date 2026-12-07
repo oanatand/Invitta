@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,13 +17,14 @@ import { ME_KEY, initialContent, useAuthActions, useRedirectIfSignedIn } from "@
 export default function Register() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", pwd: "" });
+  const [accepted, setAccepted] = useState(false);
   const { register } = useAuthActions();
   useRedirectIfSignedIn("/modele");
   const qc = useQueryClient();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     register.mutate(
-      { name: form.name, email: form.email, password: form.pwd },
+      { name: form.name, email: form.email, password: form.pwd, acceptTerms: true },
       {
         onSuccess: async (me) => {
           // Arrived from "Alege invitația" on a design: create that invitation now, then go pay for it.
@@ -92,12 +94,21 @@ export default function Register() {
               className="h-11"
             />
           </div>
+          <div className="flex items-start gap-3">
+            <Checkbox id="terms" required checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" />
+            <Label htmlFor="terms" className="text-sm font-normal leading-relaxed text-muted-foreground">
+              Am citit și sunt de acord cu{" "}
+              <Link href="/termeni" target="_blank" className="text-foreground underline underline-offset-4">Termenii și condițiile</Link>{" "}
+              și cu{" "}
+              <Link href="/confidentialitate" target="_blank" className="text-foreground underline underline-offset-4">Politica de confidențialitate</Link>.
+            </Label>
+          </div>
           {register.error && (
             <Alert variant="destructive">
               <AlertDescription>{register.error.message}</AlertDescription>
             </Alert>
           )}
-          <Button type="submit" size="lg" disabled={register.isPending} className="w-full h-12">
+          <Button type="submit" size="lg" disabled={register.isPending || !accepted} className="w-full h-12">
             Creează contul
           </Button>
         </form>

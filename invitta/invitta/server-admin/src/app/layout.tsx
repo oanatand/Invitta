@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { CookieNotice } from "@/components/CookieNotice";
 import { Providers } from "@/lib/providers";
 import "./globals.css";
 
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>{children}<CookieNotice /></Providers>
       </body>
     </html>
   );

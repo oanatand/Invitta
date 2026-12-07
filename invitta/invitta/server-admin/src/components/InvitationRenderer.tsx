@@ -87,7 +87,7 @@ export function InvitationRenderer({
     ...data0,
     __midnight: modelSlug === MIDNIGHT_SLUG,
     __burgundy: modelSlug === BURGUNDY_SLUG,
-    // Two designs carry the menu down the right side; the others keep it in the top bar.
+    // Two designs carry the menu down the left side; the others keep it in the top bar.
     __navRight: modelSlug !== undefined && NAV_RIGHT.includes(modelSlug),
     // The two designs whose own cover is pale: their cover text is dark (an uploaded picture keeps light text).
     __lightHero: (modelSlug === "minimal-ivory" || modelSlug === "floral-beige") && data0.heroImage === MODEL_IMAGES[modelSlug],
@@ -120,7 +120,7 @@ export function InvitationRenderer({
   );
 }
 
-/** The invitation's menu: the title at the top, the links in the top bar, or down the right side for two designs (names are the couple's own). */
+/** The invitation's menu: the title at the top, the links in the top bar, or down the left side for two designs (names are the couple's own). */
 function TopNav({ data, has, showClose, backHref }: { data: Data; has: (k: string) => boolean; showClose: boolean; backHref: string }) {
   const links = [
     has("story") && { href: "#ce", label: data.navStory || "Ce?" },
@@ -157,11 +157,11 @@ function TopNav({ data, has, showClose, backHref }: { data: Data; has: (k: strin
       {data.__navRight && links.length > 0 && (
         <nav
           aria-label="Meniu invitație"
-          className="fixed right-6 top-1/2 z-50 hidden -translate-y-1/2 flex-col items-end gap-1 border-r border-ivory/40 text-ivory sm:flex lg:right-10 [text-shadow:0_1px_12px_rgba(0,0,0,0.5)]"
+          className="fixed left-6 top-1/2 z-50 hidden -translate-y-1/2 flex-col gap-1 border-l border-ivory/40 text-ivory sm:flex lg:left-10 [text-shadow:0_1px_12px_rgba(0,0,0,0.5)]"
         >
           {links.map((l) => (
-            <a key={l.href} href={l.href} className="group relative -mr-px border-r border-transparent py-2 pr-5 text-right text-sm tracking-wide opacity-80 transition hover:border-ivory hover:opacity-100">
-              <span aria-hidden="true" className="absolute -right-[3px] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-ivory/70 transition group-hover:scale-125 group-hover:bg-ivory" />
+            <a key={l.href} href={l.href} className="group relative -ml-px border-l border-transparent py-2 pl-5 text-sm tracking-wide opacity-80 transition hover:border-ivory hover:opacity-100">
+              <span aria-hidden="true" className="absolute -left-[3px] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-ivory/70 transition group-hover:scale-125 group-hover:bg-ivory" />
               {l.label}
             </a>
           ))}
