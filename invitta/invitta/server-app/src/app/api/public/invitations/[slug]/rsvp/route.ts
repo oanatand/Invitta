@@ -6,6 +6,7 @@ import { guestGroups, guests, invitations } from "@/db/schema";
 import { invitationHasPaid } from "@/lib/billing";
 import { ApiError, json, parseBody, route, type SlugParams } from "@/lib/http";
 import { emailCoupleAboutAnswer } from "@/lib/rsvp-email";
+import { publicBaseUrl } from "@/lib/url";
 
 const Body = z.object({
   name: z.string().trim().min(1).max(160),
@@ -47,6 +48,8 @@ export const POST = route<SlugParams>(async (req, { params }) => {
       })),
     );
   });
+  // The address of the site for the "Vezi toate confirmările" link (APP_URL, or the one the guest is on).
+  const siteUrl = publicBaseUrl(req);
   // After the guest got their answer: email the couple. A mail problem must never fail the RSVP.
   after(async () => {
     try {
@@ -56,7 +59,7 @@ export const POST = route<SlugParams>(async (req, { params }) => {
         people,
         menu: body.attend ? (body.menu ?? "standard") : null,
         message: body.message || null,
-      });
+      }, siteUrl);
     } catch (e) {
       console.error("[rsvp-email] could not notify the couple:", e);
     }

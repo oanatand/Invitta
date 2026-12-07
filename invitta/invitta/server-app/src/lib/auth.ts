@@ -43,14 +43,16 @@ export async function endSession() {
 export async function getCurrentUser(): Promise<User | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  let sub: string | undefined;
   try {
-    const { payload } = await jwtVerify(token, secret());
-    if (!payload.sub) return null;
-    const [user] = await db.select().from(users).where(eq(users.id, payload.sub)).limit(1);
-    return user ?? null;
+    sub = (await jwtVerify(token, secret())).payload.sub;
   } catch {
-    return null;
+    return null; // bad or expired cookie: simply not signed in
   }
+  if (!sub) return null;
+  // A database problem must not look like "signed out" (it used to log people out on any hiccup): let it surface as a server error.
+  const [user] = await db.select().from(users).where(eq(users.id, sub)).limit(1);
+  return user ?? null;
 }
 
 export async function requireUser(): Promise<User> {

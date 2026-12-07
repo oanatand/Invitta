@@ -52,8 +52,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const { session, loading, failed } = useSessionState();
   // Only a real "not signed in" answer sends the visitor to the login page; a server hiccup must not look like a sign-out.
   useEffect(() => {
-    if (!loading && !failed && !session) router.replace("/login");
-  }, [loading, failed, session, router]);
+    if (!loading && !failed && !session) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [loading, failed, session, router, pathname]);
   const hasInvite = session?.hasInvite === true;
   const visible = hasInvite ? nav : nav.filter((n) => !INVITE_ONLY.includes(n.to));
   const blocked = Boolean(session) && !hasInvite && INVITE_ONLY.includes(pathname);

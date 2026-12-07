@@ -147,13 +147,23 @@ export function useUpdateProfile() {
  * app instead of being asked to sign in again. Only the state when the page opened counts, so signing
  * in or registering on the page itself is not interrupted.
  */
-export function useRedirectIfSignedIn(to: string) {
+export function useRedirectIfSignedIn(to: string | (() => string)) {
   const router = useRouter();
   const { session, loading } = useSessionState();
   const checked = useRef(false);
   useEffect(() => {
     if (loading || checked.current) return;
     checked.current = true;
-    if (session) router.replace(to);
+    if (session) router.replace(typeof to === "function" ? to() : to);
   }, [loading, session, router, to]);
+}
+
+/**
+ * Where to go after signing in: the page the visitor was trying to open (`?next=/dashboard/rsvp`, e.g. from the
+ * link in the "a guest answered" email), but only pages of this site's dashboard.
+ */
+export function afterLoginPath(fallback = "/dashboard/invitatii"): string {
+  if (typeof window === "undefined") return fallback;
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && /^\/dashboard(\/[\w-]*)*$/.test(next) ? next : fallback;
 }
