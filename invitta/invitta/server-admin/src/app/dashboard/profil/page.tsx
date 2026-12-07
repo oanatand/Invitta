@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -81,16 +82,16 @@ export default function Profile() {
         <h2 className="font-serif text-2xl">Schimbă parola</h2>
         <div className="space-y-2">
           <Label htmlFor="pw-cur" className={label}>Parola curentă</Label>
-          <Input id="pw-cur" type="password" autoComplete="current-password" required className="h-11" value={pw.cur} onChange={(e) => setPw({ ...pw, cur: e.target.value })} />
+          <PasswordInput id="pw-cur" autoComplete="current-password" required className="h-11" value={pw.cur} onChange={(e) => setPw({ ...pw, cur: e.target.value })} />
         </div>
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="pw-next" className={label}>Parola nouă</Label>
-            <Input id="pw-next" type="password" autoComplete="new-password" required className="h-11" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+            <PasswordInput id="pw-next" autoComplete="new-password" required className="h-11" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="pw-confirm" className={label}>Confirmă parola</Label>
-            <Input id="pw-confirm" type="password" autoComplete="new-password" required className="h-11" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
+            <PasswordInput id="pw-confirm" autoComplete="new-password" required className="h-11" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} />
           </div>
         </div>
         {pwMsg && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeReport, type ReportRow } from "@/lib/report/compute";
 import { applyFilters, hasActiveFilters, parseReportFilters, type ReportFilters } from "@/lib/report/filters";
-import { row } from "./helpers/fixtures";
+import { row } from "./helpers/rows";
 
 const rows: ReportRow[] = [
   row({ name: "Radu Ștefănescu", status: "confirmat", people: 2, menu: "vegan", message: "Soția e vegetariană" }),

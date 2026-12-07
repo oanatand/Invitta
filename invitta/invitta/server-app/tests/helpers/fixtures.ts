@@ -1,18 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { guestGroups, guests, invitations, users, type MenuType } from "@/db/schema";
-import type { ReportRow, RsvpStatus } from "@/lib/report/compute";
+import { guestGroups, guests, invitations, invoices, users, type MenuType } from "@/db/schema";
+import { PLANS } from "@/lib/billing";
+import type { RsvpStatus } from "@/lib/report/compute";
 import type { TestDb } from "./test-db";
 
-/** A report row with sensible defaults. */
-export const row = (r: Partial<ReportRow> & Pick<ReportRow, "name" | "status">): ReportRow => ({
-  id: randomUUID(),
-  people: r.status === "refuzat" ? 0 : 1,
-  menu: null,
-  message: null,
-  ...r,
-});
+/** A paid invoice for the invitation, which is what makes its public link and RSVP live. */
+export async function payInvitation(db: TestDb, userId: string, invitationId: string) {
+  await db.insert(invoices).values({
+    userId,
+    invitationId,
+    number: `INV-TEST-${randomUUID()}`,
+    plan: PLANS.premium.name,
+    amountCents: PLANS.premium.amountCents,
+  });
+}
 
-export async function seedInvitation(db: TestDb, opts: { email?: string; slug?: string } = {}) {
+export async function seedInvitation(db: TestDb, opts: { email?: string; slug?: string; paid?: boolean } = {}) {
   const [user] = await db
     .insert(users)
     .values({ email: opts.email ?? `${randomUUID()}@test.ro`, name: "Ioana & Andrei", passwordHash: "x" })
@@ -21,6 +24,7 @@ export async function seedInvitation(db: TestDb, opts: { email?: string; slug?: 
     .insert(invitations)
     .values({ userId: user.id, slug: opts.slug ?? randomUUID(), modelSlug: "minimal-ivory", content: {} })
     .returning();
+  if (opts.paid) await payInvitation(db, user.id, inv.id);
   return { user, inv };
 }
 

@@ -200,3 +200,24 @@
 .collection-section, .collection-section * {
   letter-spacing: 0;
 }
+
+/*
+ * Dashboard / editor: the same quiet-luxury palette with a little more contrast. The page is a touch
+ * deeper than the ivory of the public site so the white cards stand out, borders and small grey text
+ * are darker (small labels reach ~7:1), and the accent line is stronger.
+ */
+.dash-ui {
+  --background: #f0ebe1;
+  --card: #ffffff;
+  --muted: #e6ded0;
+  --secondary: #e6ded0;
+  --muted-foreground: #554f48;
+  --border: #c4b6a2;
+  --input: #b8a992;
+  --champagne: #8a7660;
+  --accent: #8a7660;
+}
+.dash-ui ::placeholder {
+  color: #7a7369;
+  opacity: 1;
+}

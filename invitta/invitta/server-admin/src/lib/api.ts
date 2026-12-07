@@ -24,7 +24,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 /* ---------- Response shapes (mirror server-app) ---------- */
 
 export type ApiUser = { id: string; email: string; name: string; phone: string | null };
-export type InvitationSummary = { id: string; slug: string; modelSlug: string };
+export type InvitationSummary = { id: string; slug: string; modelSlug: string; /** Each invitation is paid for on its own. */ paid?: boolean };
 export type MeResponse = { user: ApiUser | null; invitations: InvitationSummary[] };
 
 export type Invitation = InvitationSummary & {
@@ -47,6 +47,8 @@ export type GuestGroup = {
   menu: MenuType | null;
   message: string | null;
   members: GuestMember[];
+  /** When the answer arrived (ISO string). */
+  createdAt: string;
 };
 export type SeatingTable = {
   id: string;
@@ -112,6 +114,7 @@ export type InvoiceRow = {
   id: string;
   number: string;
   plan: string;
+  invitationId?: string | null;
   amountCents: number;
   currency: string;
   issuedAt: string;

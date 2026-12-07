@@ -5,15 +5,17 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuthActions } from "@/lib/session";
+import { useAuthActions, useRedirectIfSignedIn } from "@/lib/session";
 
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [pwd, setPwd] = useState("");
   const { login } = useAuthActions();
+  useRedirectIfSignedIn("/dashboard/invitatii");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -55,15 +57,17 @@ export default function Login() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password" className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Parolă</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 autoComplete="current-password"
                 required
                 value={pwd}
                 onChange={(e) => setPwd(e.target.value)}
                 className="h-11"
               />
+            </div>
+            <div className="-mt-2 text-right">
+              <Link href="/forgot-password" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-champagne">Ai uitat parola?</Link>
             </div>
             {login.error && (
               <Alert variant="destructive">

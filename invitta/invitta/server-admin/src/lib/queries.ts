@@ -24,6 +24,9 @@ export const qk = {
     (filters ? ["report", id, filters] : ["report", id]) as readonly unknown[],
 };
 
+/** Guests answer at any time, so the couple's RSVP numbers refresh on their own (and when the tab regains focus). */
+const LIVE = { refetchInterval: 10_000, refetchOnWindowFocus: true } as const;
+
 /** Report filters → query string (?q=…&guest=…&status=…&menu=…&mentions=1&plusOne=1). */
 export function reportQuery(f: ReportFilters = {}): string {
   const p = new URLSearchParams();
@@ -61,13 +64,19 @@ export const useInvitation = (id?: string) =>
   });
 
 export const useStats = (id?: string) =>
-  useQuery({ queryKey: qk.stats(id), queryFn: () => api<Stats>(`/invitations/${id}/stats`), enabled: !!id });
+  useQuery({
+    queryKey: qk.stats(id),
+    queryFn: () => api<Stats>(`/invitations/${id}/stats`),
+    enabled: !!id,
+    ...LIVE,
+  });
 
 export const useGuestGroups = (id?: string) =>
   useQuery({
     queryKey: qk.groups(id),
     queryFn: async () => (await api<{ groups: GuestGroup[] }>(`/invitations/${id}/guest-groups`)).groups,
     enabled: !!id,
+    ...LIVE,
   });
 
 export const useTables = (id?: string) =>

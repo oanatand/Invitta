@@ -1,9 +1,12 @@
 import { eq } from "drizzle-orm";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { invitations } from "@/db/schema";
+import { invitationHasPaid } from "@/lib/billing";
 import { ApiError, json, parseBody, route, type SlugParams } from "@/lib/http";
 import { recordPublicRsvp } from "@/lib/rsvp";
+import { emailCoupleAboutAnswer } from "@/lib/rsvp-email";
 
 const Body = z.object({
   name: z.string().trim().min(1).max(160),
@@ -14,14 +17,23 @@ const Body = z.object({
 });
 
 /**
- * Public (no auth): a guest answers the invitation. Updates the matching pending guest the couple
- * already added, or creates a new RSVP entry (see `recordPublicRsvp`).
+ * Public (no auth): a guest answers a paid invitation. Updates the matching pending guest the couple
+ * already added, or creates a new RSVP entry (see `recordPublicRsvp`), then emails the couple.
  */
 export const POST = route<SlugParams>(async (req, { params }) => {
   const { slug } = await params;
   const [inv] = await db.select({ id: invitations.id }).from(invitations).where(eq(invitations.slug, slug)).limit(1);
-  if (!inv) throw new ApiError(404, "Invitația nu a fost găsită.");
+  if (!inv || !(await invitationHasPaid(inv.id))) throw new ApiError(404, "Invitația nu a fost găsită.");
   const body = await parseBody(req, Body);
-  await recordPublicRsvp(inv.id, body);
+  const { answer } = await recordPublicRsvp(inv.id, body);
+  // After the guest got their answer: email the couple — for an updated guest as well as a new one.
+  // A mail problem must never fail the RSVP.
+  after(async () => {
+    try {
+      await emailCoupleAboutAnswer(inv.id, answer);
+    } catch (e) {
+      console.error("[rsvp-email] could not notify the couple:", e);
+    }
+  });
   return json({ ok: true }, { status: 201 });
 });

@@ -7,7 +7,7 @@ import {
   type ReportRow,
   type SentSource,
 } from "@/lib/report/compute";
-import { row } from "./helpers/fixtures";
+import { row } from "./helpers/rows";
 
 // 6 groups: 3 Da (1 + 2 + 4 people), 1 Nu, 2 Fără răspuns.
 const sample: ReportRow[] = [

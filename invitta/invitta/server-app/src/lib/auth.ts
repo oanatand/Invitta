@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { SignJWT, jwtVerify } from "jose";
@@ -59,3 +60,33 @@ export async function requireUser(): Promise<User> {
 }
 
 export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, phone: u.phone });
+
+/* ---------- Password reset ----------
+ * Stateless: a signed token (1 hour) carrying the user id and a fingerprint of the current password
+ * hash. Once the password changes the fingerprint no longer matches, so a link works exactly once
+ * and needs no extra table or migration.
+ */
+const RESET_TTL = "1h";
+const fingerprint = (hash: string) => createHash("sha256").update(hash).digest("hex").slice(0, 16);
+
+export async function createResetToken(user: Pick<User, "id" | "passwordHash">): Promise<string> {
+  return new SignJWT({ purpose: "reset", fp: fingerprint(user.passwordHash) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime(RESET_TTL)
+    .sign(secret());
+}
+
+/** The user the token was issued for, or null when it is invalid, expired or already used. */
+export async function userFromResetToken(token: string): Promise<User | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret());
+    if (payload.purpose !== "reset" || !payload.sub) return null;
+    const [user] = await db.select().from(users).where(eq(users.id, payload.sub)).limit(1);
+    if (!user || payload.fp !== fingerprint(user.passwordHash)) return null;
+    return user;
+  } catch {
+    return null;
+  }
+}

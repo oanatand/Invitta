@@ -13,12 +13,19 @@ export type PublicRsvp = {
   message?: string | null;
 };
 
+/** What was stored, e.g. for the email to the couple. `name` is the group name (the couple's spelling when matched). */
+export type RecordedRsvp = {
+  matched: boolean;
+  groupId: string;
+  answer: { name: string; attend: boolean; people: number; menu: MenuType | null; message: string | null };
+};
+
 /**
  * Records a guest's answer from the public link. If exactly one pending ("asteptare") group of the
  * invitation has the same name (see `normalizeName`), that group is updated; with zero or several
  * matches a new group is created, as before.
  */
-export async function recordPublicRsvp(invitationId: string, body: PublicRsvp): Promise<{ matched: boolean; groupId: string }> {
+export async function recordPublicRsvp(invitationId: string, body: PublicRsvp): Promise<RecordedRsvp> {
   const people = body.attend ? body.people : 0;
   const answer = {
     status: body.attend ? ("confirmat" as const) : ("refuzat" as const),
@@ -26,6 +33,13 @@ export async function recordPublicRsvp(invitationId: string, body: PublicRsvp): 
     menu: body.attend ? (body.menu ?? "standard") : null,
     message: body.message || null,
   };
+  const recorded = (name: string) => ({
+    name,
+    attend: body.attend,
+    people: answer.people,
+    menu: answer.menu,
+    message: answer.message,
+  });
   // One seatable person per attendee (at least the guest themself).
   const seats = Math.max(1, people);
 
@@ -57,7 +71,7 @@ export async function recordPublicRsvp(invitationId: string, body: PublicRsvp): 
           }),
         );
       }
-      return { matched: true, groupId: group.id };
+      return { matched: true, groupId: group.id, answer: recorded(group.name) };
     }
 
     const [group] = await tx
@@ -73,6 +87,6 @@ export async function recordPublicRsvp(invitationId: string, body: PublicRsvp): 
         position: i,
       })),
     );
-    return { matched: false, groupId: group.id };
+    return { matched: false, groupId: group.id, answer: recorded(body.name) };
   });
 }

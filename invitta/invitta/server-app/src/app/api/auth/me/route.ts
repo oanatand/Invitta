@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { invitations } from "@/db/schema";
 import { getCurrentUser, publicUser } from "@/lib/auth";
+import { paidInvitationIds } from "@/lib/billing";
 import { json, route } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -15,5 +16,6 @@ export const GET = route(async () => {
     .from(invitations)
     .where(eq(invitations.userId, user.id))
     .orderBy(invitations.createdAt);
-  return json({ user: publicUser(user), invitations: list });
+  const paid = await paidInvitationIds(user.id);
+  return json({ user: publicUser(user), invitations: list.map((i) => ({ ...i, paid: paid.has(i.id) })) });
 });

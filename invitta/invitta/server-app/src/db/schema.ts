@@ -122,13 +122,15 @@ export const invoices = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** The invitation this payment activates (one payment per invitation). Null only if it was deleted since. */
+    invitationId: uuid("invitation_id").references(() => invitations.id, { onDelete: "set null" }),
     number: text("number").notNull().unique(),
     plan: text("plan").notNull(),
     amountCents: integer("amount_cents").notNull(),
     currency: text("currency").notNull().default("RON"),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("invoices_user_idx").on(t.userId)],
+  (t) => [index("invoices_user_idx").on(t.userId), index("invoices_invitation_idx").on(t.invitationId)],
 ).enableRLS();
 
 export type User = typeof users.$inferSelect;
