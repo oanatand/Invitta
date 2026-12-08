@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalShell, H2, P, UL } from "@/components/LegalShell";
 import { COMPANY } from "@/lib/company";
+import { PRIVACY_EN } from "@/components/legal-en";
 
 export const metadata: Metadata = { title: "Politica de confidențialitate" };
 
 export default function Privacy() {
   return (
     <LegalShell
+      en={PRIVACY_EN}
       title="Politica de confidențialitate"
       intro="Aici explicăm ce date personale colectăm, de ce, cât timp le păstrăm și ce drepturi ai, conform Regulamentului (UE) 2016/679 (GDPR) și legislației din România."
     >

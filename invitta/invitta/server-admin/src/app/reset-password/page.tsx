@@ -7,12 +7,12 @@ import { useMutation } from "@tanstack/react-query";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { isStrongPassword, PASSWORD_RULE_MESSAGE } from "@/lib/password";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 
-const MIN = 8;
 
 function ResetForm() {
   const router = useRouter();
@@ -27,9 +27,9 @@ function ResetForm() {
     onSuccess: () => setTimeout(() => router.push("/login"), 2500),
   });
 
-  const shortShown = pwd.length < MIN && (pwd.length > 0 || touched);
+  const shortShown = !isStrongPassword(pwd) && (pwd.length > 0 || touched);
   const mismatch = confirm.length > 0 && pwd !== confirm;
-  const valid = pwd.length >= MIN && pwd === confirm;
+  const valid = isStrongPassword(pwd) && pwd === confirm;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -77,7 +77,7 @@ function ResetForm() {
           aria-invalid={shortShown}
           className="h-11"
         />
-        <p className={`text-xs ${shortShown ? "text-destructive" : "text-muted-foreground"}`}>Cel puțin 8 caractere.</p>
+        <p className={`text-xs ${shortShown ? "text-destructive" : "text-muted-foreground"}`}>{PASSWORD_RULE_MESSAGE}</p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="confirm" className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Repetă parola nouă</Label>

@@ -151,7 +151,7 @@ export function BurgundyHero({ data }: { data: Data }) {
         <span className="block text-4xl">&amp;</span>
         <span className="block">{data.groomFirst}</span>
       </h1>
-      {data.heroSmallShow !== false && data.heroSmall && <p className="mt-6 text-lg opacity-80">{data.heroSmall}</p>}
+      {data.heroSmallShow !== false && data.heroSmall && <p className="mt-6 opacity-80" style={{ fontSize: `${1.125 * Math.min(1.6, Math.max(0.6, (Number(data.headerFontSize) || 100) / 100))}rem` }}>{data.heroSmall}</p>}
     </section>
   );
 }

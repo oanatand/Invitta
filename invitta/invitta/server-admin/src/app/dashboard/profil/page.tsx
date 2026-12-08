@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { isStrongPassword, PASSWORD_RULE_MESSAGE } from "@/lib/password";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,7 +39,7 @@ export default function Profile() {
 
   const changePw = async (e: FormEvent) => {
     e.preventDefault();
-    if (pw.next.length < 8) return setPwMsg("Parola nouă trebuie să aibă minim 8 caractere.");
+    if (!isStrongPassword(pw.next)) return setPwMsg(PASSWORD_RULE_MESSAGE);
     if (pw.next !== pw.confirm) return setPwMsg("Parolele nu coincid.");
     try {
       await api("/me/password", { body: { current: pw.cur, next: pw.next } });

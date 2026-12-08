@@ -24,7 +24,7 @@ import {
   type ScheduleItem,
 } from "@/lib/invitation-content";
 
-type Section = { key: string; label: string; enabled: boolean; bgImage?: string; bgColor?: string };
+type Section = { key: string; label: string; enabled: boolean; bgImage?: string; bgColor?: string; font?: string };
 type Data = Record<string, any> & { sections?: Section[] };
 
 const FONT_MAP: Record<string, string> = Object.fromEntries(HEADER_FONTS.map((f) => [f.id, f.family]));
@@ -129,19 +129,21 @@ function TopNav({ data, has, showClose, backHref }: { data: Data; has: (k: strin
     has("schedule") && { href: "#program", label: data.navProgram || "Program" },
     has("rsvp") && { href: "#confirmare", label: data.navRsvp || "Confirmare" },
   ].filter(Boolean) as { href: string; label: string }[];
+  const navFamily = data.navFont ? FONT_MAP[data.navFont] : undefined;
+  const navStyle = navFamily ? { fontFamily: navFamily } : undefined;
   return (
     <>
       <div className="fixed top-0 left-0 right-0 z-50 px-6 sm:px-10 py-5 flex items-center justify-between pointer-events-none">
         {data.navTitleShow !== false ? (
           <div className="text-ivory [text-shadow:0_1px_12px_rgba(0,0,0,0.45)]">
-            <div className="font-serif text-lg sm:text-xl">{data.navTitle}</div>
-            <div className="italic text-xs opacity-80 mt-0.5" style={{ fontFamily: SCRIPT_FONT, fontSize: 14 }}>
-              {data.dateLabel || ""}
+            <div className="font-serif text-lg sm:text-xl" style={navStyle}>{data.navTitle}</div>
+            <div className="italic text-xs opacity-80 mt-0.5" style={{ fontFamily: navFamily ?? SCRIPT_FONT, fontSize: 14 }}>
+              {data.navSub ?? data.dateLabel ?? ""}
             </div>
           </div>
         ) : <span />}
         {!data.__navRight && links.length > 0 && (
-          <nav aria-label="Meniu invitație" className="pointer-events-auto hidden items-center gap-10 text-sm tracking-wide text-ivory [text-shadow:0_1px_12px_rgba(0,0,0,0.5)] sm:flex">
+          <nav aria-label="Meniu invitație" style={navStyle} className="pointer-events-auto hidden items-center gap-10 text-sm tracking-wide text-ivory [text-shadow:0_1px_12px_rgba(0,0,0,0.5)] sm:flex">
             {links.map((l) => (
               <a key={l.href} href={l.href} className="transition hover:opacity-70">{l.label}</a>
             ))}
@@ -157,6 +159,7 @@ function TopNav({ data, has, showClose, backHref }: { data: Data; has: (k: strin
       {data.__navRight && links.length > 0 && (
         <nav
           aria-label="Meniu invitație"
+          style={navStyle}
           className="fixed left-6 top-1/2 z-50 hidden -translate-y-1/2 flex-col gap-1 border-l border-ivory/40 text-ivory sm:flex lg:left-10 [text-shadow:0_1px_12px_rgba(0,0,0,0.5)]"
         >
           {links.map((l) => (
@@ -216,9 +219,10 @@ function SectionBlock({ section, data, slug }: { section: Section; data: Data; s
   // sections read these variables (text-ivory, text-foreground, the lace of Burgundy Seal).
   const light = !img && isLight(bg);
   const fg = light ? "#2b2b2b" : data.__burgundy ? "#f4e9e4" : "#f7f3ea";
-  const vars = { "--ivory": fg, "--foreground": fg, "--sec-fg": fg, "--sec-bg": img ? "#000" : bg, color: fg } as React.CSSProperties;
+  const secFont = section.font ? FONT_MAP[section.font] : undefined;
+  const vars = { ...(secFont ? { "--sec-font": secFont } : {}), "--ivory": fg, "--foreground": fg, "--sec-fg": fg, "--sec-bg": img ? "#000" : bg, color: fg } as React.CSSProperties;
   return (
-    <div className="relative overflow-hidden" style={{ background: bg, ...vars }}>
+    <div className={`relative overflow-hidden${secFont ? " sec-font" : ""}`} style={{ background: bg, ...vars }}>
       {img && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -304,8 +308,8 @@ function HeroSection({ data }: { data: Data }) {
         <img src={data.heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
       )}
       <div className={`relative z-10 animate-fade-in pt-24 pb-16 ${data.__lightHero ? "text-noir" : "text-ivory [text-shadow:0_1px_18px_rgba(0,0,0,0.45)]"}`}>
-        <p className="text-[11px] uppercase tracking-[0.4em] opacity-90">{data.heroIntro}</p>
-        {data.heroSmallShow !== false && data.heroSmall && <p className="mt-3 text-lg opacity-80">{data.heroSmall}</p>}
+        <p className="uppercase tracking-[0.4em] opacity-90" style={{ fontSize: `${11 * headerScale(data)}px` }}>{data.heroIntro}</p>
+        {data.heroSmallShow !== false && data.heroSmall && <p className="mt-3 opacity-80" style={{ fontSize: `${1.125 * headerScale(data)}rem` }}>{data.heroSmall}</p>}
 
         <h1
           className={`mt-10 ${data.__lightHero ? "text-noir" : "text-white"}`}

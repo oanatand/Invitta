@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LEGAL_UPDATED } from "@/lib/company";
+import { Lang } from "@/components/Lang";
 
 /** Page frame for the legal texts: logo, title, readable column, links to the other legal pages. */
-export function LegalShell({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+export function LegalShell({ title, intro, children, en }: { title: string; intro?: string; children: ReactNode; en?: { title: string; intro?: string; body: ReactNode } }) {
   return (
     <div className="min-h-screen bg-ivory">
       <header className="border-b border-border">
@@ -14,9 +15,9 @@ export function LegalShell({ title, intro, children }: { title: string; intro?: 
       </header>
       <main className="mx-auto max-w-3xl px-6 py-14">
         <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">Ultima actualizare: {LEGAL_UPDATED}</p>
-        <h1 className="mt-3 font-serif text-4xl sm:text-5xl">{title}</h1>
-        {intro && <p className="mt-5 text-base leading-relaxed text-muted-foreground">{intro}</p>}
-        <div className="mt-10 space-y-5 text-[15px] leading-relaxed">{children}</div>
+        <h1 className="mt-3 font-serif text-4xl sm:text-5xl">{en ? <Lang ro={title} en={en.title} /> : title}</h1>
+        {intro && <p className="mt-5 text-base leading-relaxed text-muted-foreground">{en?.intro ? <Lang ro={intro} en={en.intro} /> : intro}</p>}
+        <div className="mt-10 space-y-5 text-[15px] leading-relaxed">{en ? <Lang ro={children} en={en.body} /> : children}</div>
         <LegalLinks className="mt-16 border-t border-border pt-8" />
       </main>
     </div>

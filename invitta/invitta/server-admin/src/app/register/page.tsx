@@ -12,17 +12,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, type Invitation } from "@/lib/api";
 import { COLLECTION } from "@/lib/collection";
+import { isStrongPassword, PASSWORD_RULE_MESSAGE } from "@/lib/password";
 import { ME_KEY, initialContent, useAuthActions, useRedirectIfSignedIn } from "@/lib/session";
 
 export default function Register() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", pwd: "" });
   const [accepted, setAccepted] = useState(false);
+  const [pwdTouched, setPwdTouched] = useState(false);
+  const pwdError = pwdTouched && !isStrongPassword(form.pwd);
   const { register } = useAuthActions();
   useRedirectIfSignedIn("/modele");
   const qc = useQueryClient();
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setPwdTouched(true);
+    if (!isStrongPassword(form.pwd)) return;
     register.mutate(
       { name: form.name, email: form.email, password: form.pwd, acceptTerms: true },
       {
@@ -88,11 +93,13 @@ export default function Register() {
               id="password"
               autoComplete="new-password"
               required
-              minLength={8}
               value={form.pwd}
               onChange={(e) => setForm({ ...form, pwd: e.target.value })}
+              onBlur={() => form.pwd && setPwdTouched(true)}
+              aria-invalid={pwdError}
               className="h-11"
             />
+            <p role={pwdError ? "alert" : undefined} className={`text-xs ${pwdError ? "text-destructive" : "text-muted-foreground"}`}>{PASSWORD_RULE_MESSAGE}</p>
           </div>
           <div className="flex items-start gap-3">
             <Checkbox id="terms" required checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" />

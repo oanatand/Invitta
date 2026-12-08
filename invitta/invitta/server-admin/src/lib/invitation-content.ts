@@ -21,7 +21,7 @@ export type SectionKey =
 
 /** `bgImage` (optional) is this section's own background picture; unset = the design's background colour. */
 /** `bgColor` (optional) replaces the section's background colour; text colour follows automatically. */
-export type Section = { key: SectionKey; label: string; enabled: boolean; bgImage?: string; bgColor?: string };
+export type Section = { key: SectionKey; label: string; enabled: boolean; bgImage?: string; bgColor?: string; font?: string };
 
 /** Midnight Garden: the evening timeline with illustrations, the dinner menu and a star field. */
 export const MIDNIGHT_SLUG = "midnight-garden";
@@ -172,6 +172,10 @@ export type InvitationContent = {
   navTitle: string;
   /** Show the title (and the date under it) in the top-left corner. */
   navTitleShow: boolean;
+  /** Font for the header title/date and the menu links (a HEADER_FONTS id); empty = the design's own. */
+  navFont: string;
+  /** Small line under the header title; unset = the wedding date text. */
+  navSub?: string;
   navStory: string;
   navWhen: string;
   navWhere: string;
@@ -264,6 +268,7 @@ export const DEFAULT_CONTENT: InvitationContent = {
   headerFontSize: 100,
   navTitle: "Nunta noastră",
   navTitleShow: true,
+  navFont: "",
   navStory: "Ce?",
   navWhen: "Când?",
   navWhere: "Unde?",

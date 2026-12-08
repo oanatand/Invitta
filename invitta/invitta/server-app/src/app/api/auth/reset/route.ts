@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { strongPassword } from "@/lib/password-rule";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { hashPassword, userFromResetToken } from "@/lib/auth";
@@ -8,7 +9,7 @@ import { ApiError, json, parseBody, route } from "@/lib/http";
 const Body = z
   .object({
     token: z.string().min(10).max(2000),
-    password: z.string().min(8, "Parola trebuie să aibă cel puțin 8 caractere.").max(200),
+    password: strongPassword,
     confirmPassword: z.string().max(200),
   })
   .refine((b) => b.password === b.confirmPassword, { message: "Parolele nu coincid.", path: ["confirmPassword"] });

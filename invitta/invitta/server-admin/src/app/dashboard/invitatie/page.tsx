@@ -330,6 +330,7 @@ function SectionBackground({ keys }: { keys: string[] }) {
   const isCover = keys[0] === "hero";
   const image = isCover ? api.heroImage : (mine.find((x) => x.bgImage)?.bgImage ?? "");
   const color = isCover ? "" : (mine.find((x) => x.bgColor)?.bgColor ?? "");
+  const font = mine.find((x) => x.font)?.font ?? "";
 
   const patch = (change: Partial<Section>) =>
     api.onChange(api.sections.map((x) => (keys.includes(x.key) ? { ...x, ...change } : x)));
@@ -353,6 +354,31 @@ function SectionBackground({ keys }: { keys: string[] }) {
           {open ? "Închide" : "Schimbă fundalul"}
         </Button>
       </div>
+      {!isCover && (
+        <div className="mt-4">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Font</p>
+          <div className="mt-2 flex items-center gap-2">
+            <Select value={font || "default"} onValueChange={(v) => patch({ font: v === "default" ? undefined : v })}>
+              <SelectTrigger aria-label="Font secțiune" className="h-auto rounded-[4px] shadow-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-80">
+                <SelectItem value="default">Alege fontul</SelectItem>
+                {(["Elegante", "De mână", "Moderne"] as const).map((g) => (
+                  <SelectGroup key={g}>
+                    <SelectLabel className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{g}</SelectLabel>
+                    {HEADER_FONTS.filter((f) => f.group === g).map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        <span style={{ fontFamily: f.family, fontSize: g === "De mână" ? "1.3rem" : "1.05rem" }}>{f.label}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
       {open && (
         <div className="mt-4 space-y-4">
           <ImagePicker value={image} onChange={setImage} />
@@ -423,10 +449,12 @@ function Card({ title, hint, section, children }: { title: string; hint?: string
 function Field({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string;
   children: React.ReactNode | ((id: string) => React.ReactNode);
 }) {
   const id = useId();
@@ -442,8 +470,29 @@ function Field({
         {hint && <span className="opacity-50" title={hint}>ⓘ</span>}
       </Label>
       <div className="mt-2">{body}</div>
+      {error && <p role="alert" className="mt-1.5 text-xs text-destructive">{error}</p>}
     </div>
   );
+}
+
+/** Date checks for the editor: a valid day, and the RSVP deadline never after the wedding. */
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const todayIso = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
+const realDate = (v: string) => ISO.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+const MAX_DATE = `${new Date().getFullYear() + 5}-12-31`;
+function weddingDateError(v: string): string {
+  if (!v) return "Alege data nunții.";
+  if (!realDate(v)) return "Data nu este validă.";
+  if (v < todayIso()) return "Data nunții este în trecut.";
+  if (v > MAX_DATE) return "Data este prea îndepărtată (cel mult 5 ani).";
+  return "";
+}
+function deadlineError(v: string, wedding: string): string {
+  if (!v) return "";
+  if (!realDate(v)) return "Data nu este validă.";
+  if (v < todayIso()) return "Termenul limită este în trecut.";
+  if (realDate(wedding) && v > wedding) return "Termenul limită trebuie să fie înainte de data nunții.";
+  return "";
 }
 
 function Row({ children }: { children: React.ReactNode }) {
@@ -529,11 +578,33 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
             <Input className={input} placeholder="Ex: Nunta noastră" value={data.navTitle} disabled={data.navTitleShow === false}
               onChange={(e) => set("navTitle", e.target.value)} />
           </Field>
-          <Field label="Data din antet" hint="Aceeași dată ca „Text înlocuire dată” din secțiunea Data și numărătoarea inversă">
-            <Input className={input} placeholder="Ex: 12 Iunie 2027" value={data.dateLabel} disabled={data.navTitleShow === false}
-              onChange={(e) => set("dateLabel", e.target.value)} />
+          <Field label="Text sub titlu">
+            <Input className={input} placeholder="Ex: 12 Iunie 2027 · București" value={data.navSub ?? data.dateLabel} disabled={data.navTitleShow === false}
+              onChange={(e) => set("navSub", e.target.value)} />
           </Field>
         </Row>
+        <Field label="Font">
+          {(id) => (
+            <Select value={data.navFont || "default"} onValueChange={(v) => set("navFont", v === "default" ? "" : v)}>
+              <SelectTrigger id={id} className={`${input} h-auto shadow-none`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-80">
+                <SelectItem value="default">Alege fontul</SelectItem>
+                {(["Elegante", "De mână", "Moderne"] as const).map((g) => (
+                  <SelectGroup key={g}>
+                    <SelectLabel className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{g}</SelectLabel>
+                    {HEADER_FONTS.filter((f) => f.group === g).map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        <span style={{ fontFamily: f.family, fontSize: g === "De mână" ? "1.3rem" : "1.05rem" }}>{f.label}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
         <p className="pt-2 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Linkuri de navigare</p>
         <Row>
           <Field label="Link către data nunții">
@@ -556,8 +627,8 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
 
       <Card section={["countdown"]} title="Data și numărătoarea inversă" hint="Data nunții și textele din contor">
         <Row>
-          <Field label="Data nunții">
-            <Input type="date" className={input} value={data.date}
+          <Field label="Data nunții" error={weddingDateError(data.date)}>
+            <Input type="date" className={input} value={data.date} min={todayIso()} max={MAX_DATE} aria-invalid={!!weddingDateError(data.date)}
               onChange={(e) => set("date", e.target.value)} />
           </Field>
           <Field label="Ora">
@@ -919,8 +990,8 @@ function CustomTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
       </Card>
 
       <Card section={["rsvp"]} title="Confirmare RSVP">
-        <Field label="Termen limită confirmare">
-          <Input type="date" className={input} value={data.rsvpDeadline}
+        <Field label="Termen limită confirmare" error={deadlineError(data.rsvpDeadline, data.date)}>
+          <Input type="date" className={input} value={data.rsvpDeadline} min={todayIso()} max={realDate(data.date) ? data.date : MAX_DATE} aria-invalid={!!deadlineError(data.rsvpDeadline, data.date)}
             onChange={(e) => set("rsvpDeadline", e.target.value)} />
         </Field>
         <Toggle label="Întreabă numărul de persoane" value={data.askPeople} onChange={(v) => set("askPeople", v)} />

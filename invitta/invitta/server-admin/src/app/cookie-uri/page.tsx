@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { LegalShell, H2, P, UL } from "@/components/LegalShell";
 import { COMPANY } from "@/lib/company";
+import { COOKIES_EN } from "@/components/legal-en";
 
 export const metadata: Metadata = { title: "Cookie-uri" };
 
 export default function Cookies() {
   return (
     <LegalShell
+      en={COOKIES_EN}
       title="Cookie-uri și stocare locală"
       intro="Cookie-urile sunt fișiere mici pe care un site le salvează în browserul tău. Aici îți spunem exact ce salvăm noi."
     >

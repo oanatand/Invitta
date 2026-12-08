@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { strongPassword } from "@/lib/password-rule";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { ApiError, json, parseBody, route } from "@/lib/http";
 
-const Body = z.object({ current: z.string().min(1).max(200), next: z.string().min(8).max(200) });
+const Body = z.object({ current: z.string().min(1).max(200), next: strongPassword });
 
 export const POST = route(async (req) => {
   const user = await requireUser();

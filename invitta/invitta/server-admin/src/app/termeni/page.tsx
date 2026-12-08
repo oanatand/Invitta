@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { LegalShell, H2, P, UL } from "@/components/LegalShell";
 import { COMPANY } from "@/lib/company";
+import { TERMS_EN } from "@/components/legal-en";
 
 export const metadata: Metadata = { title: "Termeni și condiții" };
 
 export default function Terms() {
   return (
     <LegalShell
+      en={TERMS_EN}
       title="Termeni și condiții"
       intro={`Acești termeni se aplică folosirii serviciului ${COMPANY.site} (numit „Invitta”), prin care creezi invitații de nuntă online, le trimiți invitaților și primești confirmările lor. Te rugăm să îi citești înainte de a-ți crea un cont.`}
     >
