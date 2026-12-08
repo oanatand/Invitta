@@ -52,6 +52,7 @@ export default function RsvpPage() {
     qc.invalidateQueries({ queryKey: qk.groups(invitationId) });
     qc.invalidateQueries({ queryKey: qk.stats(invitationId) });
     qc.invalidateQueries({ queryKey: qk.tables(invitationId) });
+    qc.invalidateQueries({ queryKey: qk.report(invitationId) });
   };
 
   const setStatus = useMutation({

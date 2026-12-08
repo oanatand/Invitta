@@ -138,3 +138,4 @@ export type Invitation = typeof invitations.$inferSelect;
 export type GuestGroup = typeof guestGroups.$inferSelect;
 export type Guest = typeof guests.$inferSelect;
 export type SeatingTable = typeof seatingTables.$inferSelect;
+export type MenuType = (typeof menuType.enumValues)[number];

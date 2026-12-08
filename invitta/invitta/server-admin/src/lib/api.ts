@@ -59,7 +59,57 @@ export type SeatingTable = {
   notes: string | null;
   guests: { id: string; name: string }[];
 };
-export type Stats = { confirmed: number; pending: number; declined: number; total: number };
+/** Same figures as the RSVP report (server-app lib/report/compute.ts). */
+export type Stats = {
+  totalGuests: number;
+  invitationsSent: number;
+  responses: number;
+  yes: number;
+  attendees: number;
+  no: number;
+  pending: number;
+};
+/* RSVP report — mirrors server-app src/lib/report/compute.ts */
+export type ReportKpiKey = "totalGuests" | "invitationsSent" | "responses" | "yes" | "attendees";
+export type ReportStatusKey = "da" | "nu" | "fara_raspuns";
+export type ReportMenuBar = MenuType | "fara_meniu";
+export type ReportRowView = {
+  id: string;
+  name: string;
+  status: ReportStatusKey;
+  statusLabel: string;
+  menu: MenuType | null;
+  menuLabel: string | null;
+  attendees: number | null;
+  mentions: string | null;
+};
+export type Report = {
+  kpis: Record<ReportKpiKey, number>;
+  funnel: { key: ReportKpiKey; label: string; value: number }[];
+  status: { key: ReportStatusKey; label: string; count: number; percent: number }[];
+  menus: { menu: ReportMenuBar; label: string; portions: number }[];
+  responseRate: { percent: number; responses: number; sent: number };
+  rows: ReportRowView[];
+};
+export type ReportEvent = { id: string; name: string };
+/** Mirrors server-app src/lib/report/filters.ts. Empty = all data. */
+export type ReportFilters = {
+  q?: string;
+  guests?: string[];
+  status?: ReportStatusKey[];
+  menu?: ReportMenuBar[];
+  mentions?: boolean;
+  plusOne?: boolean;
+};
+export type ReportResponse = {
+  event: ReportEvent & { totalGuests: number };
+  filters: ReportFilters;
+  filtered: boolean;
+  /** All guests of the event (options for the name multi-select). */
+  guests: { id: string; name: string }[];
+  report: Report;
+};
+
 export type InvoiceRow = {
   id: string;
   number: string;
