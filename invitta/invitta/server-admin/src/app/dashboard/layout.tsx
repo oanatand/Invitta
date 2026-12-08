@@ -11,12 +11,11 @@ const nav = [
   { to: "/dashboard", label: "Acasă" },
   { to: "/dashboard/invitatie", label: "Invitația" },
   { to: "/dashboard/rsvp", label: "RSVP" },
-  { to: "/dashboard/raport", label: "Raport" },
   { to: "/dashboard/mese", label: "Mese" },
 ];
 
 // Only usable once the couple has chosen an invitation.
-const INVITE_ONLY: string[] = ["/dashboard/invitatie", "/dashboard/rsvp", "/dashboard/raport", "/dashboard/mese"];
+const INVITE_ONLY: string[] = ["/dashboard/invitatie", "/dashboard/rsvp", "/dashboard/mese"];
 
 function NoInviteYet() {
   return (
