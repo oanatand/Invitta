@@ -63,7 +63,7 @@ function InvitationCard({ inv, active, index, total }: { inv: InvitationSummary;
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
           {paid ? `invitta.ro/${inv.slug} · ` : ""}
-          {stats?.confirmed ?? 0} confirmări
+          {stats?.yes ?? 0} confirmări
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button onClick={go("/dashboard/invitatie")}>Editează invitația</Button>
