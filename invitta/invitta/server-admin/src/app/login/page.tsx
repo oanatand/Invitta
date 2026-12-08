@@ -8,20 +8,20 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuthActions, useRedirectIfSignedIn } from "@/lib/session";
+import { afterLoginPath, useAuthActions, useRedirectIfSignedIn } from "@/lib/session";
 
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [pwd, setPwd] = useState("");
   const { login } = useAuthActions();
-  useRedirectIfSignedIn("/dashboard/invitatii");
+  useRedirectIfSignedIn(() => afterLoginPath());
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     login.mutate(
       { email, password: pwd },
-      { onSuccess: () => router.push("/dashboard/invitatii") },
+      { onSuccess: () => router.push(afterLoginPath()) },
     );
   };
 

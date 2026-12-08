@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { api, type InvitationSummary } from "@/lib/api";
+import { api, type InvitationSummary, type MeResponse } from "@/lib/api";
 import { getDemo } from "@/lib/demos";
 import { useInvitation, useStats } from "@/lib/queries";
 import { ME_KEY, setActiveInvitation, useSession } from "@/lib/session";
@@ -28,10 +28,12 @@ function InvitationCard({ inv, active, index, total }: { inv: InvitationSummary;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const remove = useMutation({
     mutationFn: () => api(`/invitations/${inv.id}`, { method: "DELETE" }),
-    onSuccess: async () => {
+    onSuccess: () => {
+      // It is gone on the server: take it off the list right away and close the window, then refresh in the background.
       qc.removeQueries({ queryKey: ["invitation", inv.id] });
-      await qc.invalidateQueries({ queryKey: ME_KEY });
+      qc.setQueryData<MeResponse>(ME_KEY, (me) => (me ? { ...me, invitations: me.invitations.filter((i) => i.id !== inv.id) } : me));
       setConfirmOpen(false);
+      void qc.invalidateQueries({ queryKey: ME_KEY });
     },
   });
 

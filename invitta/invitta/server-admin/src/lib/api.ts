@@ -25,7 +25,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export type ApiUser = { id: string; email: string; name: string; phone: string | null };
 export type InvitationSummary = { id: string; slug: string; modelSlug: string; /** Each invitation is paid for on its own. */ paid?: boolean };
-export type MeResponse = { user: ApiUser | null; invitations: InvitationSummary[] };
+export type MeResponse = { user: ApiUser | null; invitations: InvitationSummary[]; /** Only sent by an older server: one flag for the whole account. */ paid?: boolean };
 
 export type Invitation = InvitationSummary & {
   userId: string;

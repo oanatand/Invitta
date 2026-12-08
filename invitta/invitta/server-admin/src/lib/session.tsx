@@ -65,12 +65,15 @@ export const ME_KEY = ["me"] as const;
 
 function toSession(me: MeResponse | undefined, activeId: string | null): Session | null {
   if (!me?.user) return null;
-  const invitation = me.invitations.find((i) => i.id === activeId) ?? me.invitations.at(-1) ?? null;
-  return { ...me.user, hasInvite: me.invitations.length > 0, paid: invitation?.paid === true, invitation, invitations: me.invitations };
+  // Each invitation carries its own paid flag. An older server only sent one for the whole account: honour it, so a
+  // paid invitation is never shown as unpaid while the two sides are being updated.
+  const invitations = me.invitations.map((i) => ({ ...i, paid: i.paid ?? me.paid === true }));
+  const invitation = invitations.find((i) => i.id === activeId) ?? invitations.at(-1) ?? null;
+  return { ...me.user, hasInvite: invitations.length > 0, paid: invitation?.paid === true, invitation, invitations };
 }
 
 /** `loading` is true until the first /auth/me answer arrives (so pages can avoid a signed-out flash). */
-export function useSessionState(): { session: Session | null; loading: boolean } {
+export function useSessionState(): { session: Session | null; loading: boolean; failed: boolean } {
   const q = useQuery({
     queryKey: ME_KEY,
     queryFn: () => api<MeResponse>("/auth/me"),
@@ -80,7 +83,8 @@ export function useSessionState(): { session: Session | null; loading: boolean }
   // (the profile page's setForm effect looped forever: "Maximum update depth exceeded").
   const activeId = useActiveId();
   const session = useMemo(() => toSession(q.data, activeId), [q.data, activeId]);
-  return { session, loading: q.isPending };
+  // `failed`: the server did not answer properly (not the same as "signed out", which is a normal answer).
+  return { session, loading: q.isPending, failed: q.isError };
 }
 
 export function useSession(): Session | null {
@@ -98,7 +102,7 @@ export function useAuthActions() {
     onSuccess: setMe,
   });
   const register = useMutation({
-    mutationFn: (b: { name: string; email: string; password: string }) =>
+    mutationFn: (b: { name: string; email: string; password: string; acceptTerms: true }) =>
       api<MeResponse>("/auth/register", { body: b }),
     onSuccess: setMe,
   });
@@ -146,13 +150,23 @@ export function useUpdateProfile() {
  * app instead of being asked to sign in again. Only the state when the page opened counts, so signing
  * in or registering on the page itself is not interrupted.
  */
-export function useRedirectIfSignedIn(to: string) {
+export function useRedirectIfSignedIn(to: string | (() => string)) {
   const router = useRouter();
   const { session, loading } = useSessionState();
   const checked = useRef(false);
   useEffect(() => {
     if (loading || checked.current) return;
     checked.current = true;
-    if (session) router.replace(to);
+    if (session) router.replace(typeof to === "function" ? to() : to);
   }, [loading, session, router, to]);
+}
+
+/**
+ * Where to go after signing in: the page the visitor was trying to open (`?next=/dashboard/rsvp`, e.g. from the
+ * link in the "a guest answered" email), but only pages of this site's dashboard.
+ */
+export function afterLoginPath(fallback = "/dashboard/invitatii"): string {
+  if (typeof window === "undefined") return fallback;
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && /^\/dashboard(\/[\w-]*)*$/.test(next) ? next : fallback;
 }

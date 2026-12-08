@@ -33,13 +33,28 @@ function NoInviteYet() {
   );
 }
 
+function ServerTrouble() {
+  return (
+    <div className="mx-auto max-w-2xl px-6 py-24 text-center">
+      <h1 className="font-serif text-3xl">Nu am putut încărca contul</h1>
+      <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+        Nu ești deconectată. Serverul nu a răspuns corect; încearcă din nou în câteva clipe.
+      </p>
+      <button onClick={() => window.location.reload()} className="mt-8 inline-flex rounded-[4px] bg-primary px-5 py-2.5 text-sm text-primary-foreground hover:opacity-90">
+        Reîncarcă
+      </button>
+    </div>
+  );
+}
+
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, loading } = useSessionState();
+  const { session, loading, failed } = useSessionState();
+  // Only a real "not signed in" answer sends the visitor to the login page; a server hiccup must not look like a sign-out.
   useEffect(() => {
-    if (!loading && !session) router.replace("/login");
-  }, [loading, session, router]);
+    if (!loading && !failed && !session) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [loading, failed, session, router, pathname]);
   const hasInvite = session?.hasInvite === true;
   const visible = hasInvite ? nav : nav.filter((n) => !INVITE_ONLY.includes(n.to));
   const blocked = Boolean(session) && !hasInvite && INVITE_ONLY.includes(pathname);
@@ -86,7 +101,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      <main>{!session ? null : blocked ? <NoInviteYet /> : children}</main>
+      <main>{failed && !session ? <ServerTrouble /> : !session ? null : blocked ? <NoInviteYet /> : children}</main>
     </div>
   );
 }

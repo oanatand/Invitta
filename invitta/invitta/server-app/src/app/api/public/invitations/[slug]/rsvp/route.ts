@@ -7,6 +7,7 @@ import { invitationHasPaid } from "@/lib/billing";
 import { ApiError, json, parseBody, route, type SlugParams } from "@/lib/http";
 import { recordPublicRsvp } from "@/lib/rsvp";
 import { emailCoupleAboutAnswer } from "@/lib/rsvp-email";
+import { publicBaseUrl } from "@/lib/url";
 
 const Body = z.object({
   name: z.string().trim().min(1).max(160),
@@ -26,11 +27,13 @@ export const POST = route<SlugParams>(async (req, { params }) => {
   if (!inv || !(await invitationHasPaid(inv.id))) throw new ApiError(404, "Invitația nu a fost găsită.");
   const body = await parseBody(req, Body);
   const { answer } = await recordPublicRsvp(inv.id, body);
+  // The address of the site for the "Vezi toate confirmările" link (APP_URL, or the one the guest is on).
+  const siteUrl = publicBaseUrl(req);
   // After the guest got their answer: email the couple — for an updated guest as well as a new one.
   // A mail problem must never fail the RSVP.
   after(async () => {
     try {
-      await emailCoupleAboutAnswer(inv.id, answer);
+      await emailCoupleAboutAnswer(inv.id, answer, siteUrl);
     } catch (e) {
       console.error("[rsvp-email] could not notify the couple:", e);
     }

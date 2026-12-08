@@ -12,7 +12,7 @@ export type NewAnswer = { name: string; attend: boolean; people: number; menu: s
  * Tells the couple (the account that owns the invitation) that a guest just answered:
  * who, how many people, the menu and message, plus the running total of confirmed guests.
  */
-export async function emailCoupleAboutAnswer(invitationId: string, a: NewAnswer): Promise<void> {
+export async function emailCoupleAboutAnswer(invitationId: string, a: NewAnswer, siteUrl: string): Promise<void> {
   const [owner] = await db
     .select({ email: users.email, name: users.name })
     .from(invitations)
@@ -28,7 +28,7 @@ export async function emailCoupleAboutAnswer(invitationId: string, a: NewAnswer)
   const confirmed = groups.filter((g) => g.status === "confirmat");
   const total = confirmed.reduce((n, g) => n + g.people, 0);
 
-  const dashboard = `${process.env.APP_URL || "http://localhost:3000"}/dashboard/rsvp`;
+  const dashboard = `${siteUrl}/dashboard/rsvp`;
   const subject = a.attend
     ? `${a.name} a confirmat prezența (${a.people} ${a.people === 1 ? "persoană" : "persoane"})`
     : `${a.name} nu poate ajunge`;

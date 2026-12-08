@@ -148,7 +148,7 @@ describe("RSVP public: endpoint (plată + email către miri)", () => {
       people: 2,
       menu: "vegan",
       message: "Venim!",
-    });
+    }, expect.stringMatching(/^https?:\/\//));
   });
 
   it("invitație plătită fără potrivire: rând nou și email către miri", async () => {
@@ -158,7 +158,7 @@ describe("RSVP public: endpoint (plată + email către miri)", () => {
 
     expect(res.status).toBe(201);
     expect((await groupsOf(inv.id)).map((g) => [g.name, g.status, g.people])).toEqual([["Ana Nouă", "refuzat", 0]]);
-    expect(emailMock).toHaveBeenCalledWith(inv.id, { name: "Ana Nouă", attend: false, people: 0, menu: null, message: null });
+    expect(emailMock).toHaveBeenCalledWith(inv.id, { name: "Ana Nouă", attend: false, people: 0, menu: null, message: null }, expect.stringMatching(/^https?:\/\//));
   });
 
   it("o eroare la email nu strică răspunsul", async () => {

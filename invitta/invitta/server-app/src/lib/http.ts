@@ -40,7 +40,11 @@ export function route<C = unknown>(handler: Handler<C>): Handler<C> {
         return NextResponse.json({ error: "Validation failed", details: e.flatten() }, { status: 422 });
       }
       console.error(e);
-      return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+      // Database errors carry a short SQLSTATE code (e.g. 42703 = missing column). Showing only that code lets a
+      // user report what went wrong without exposing anything about the schema or the data.
+      const err = e as { code?: unknown; cause?: { code?: unknown } };
+      const code = [err.code, err.cause?.code].find((c) => typeof c === "string" && /^[0-9A-Z]{5}$/.test(c));
+      return NextResponse.json({ error: code ? `Internal server error (cod ${code})` : "Internal server error" }, { status: 500 });
     }
   };
 }

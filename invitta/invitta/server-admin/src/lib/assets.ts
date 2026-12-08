@@ -24,7 +24,7 @@ export const IMG = {
 /** Cover image per collection model. */
 export const MODEL_IMAGES: Record<string, string> = {
   "minimal-ivory": "/images/gallery/g02.jpg",
-  "italian-romance": IMG.coverItalianRomance,
+  "italian-romance": "/images/gallery/g25.jpg",
   "black-tie": IMG.coverBlackTie,
   "floral-beige": "/images/gallery/g03.jpg",
   "midnight-garden": "/images/gallery/g05.jpg",
@@ -46,7 +46,7 @@ export const MODEL_CARD_TEXT: Record<string, string> = {
 /** Which part of a (mostly portrait) cover stays visible in the 5:4 card crop. */
 export const MODEL_IMAGE_POSITION: Record<string, string> = {
   "minimal-ivory": "50% 50%",
-  "italian-romance": "50% 38%",
+  "italian-romance": "50% 45%",
   "black-tie": "50% 42%",
   "floral-beige": "50% 52%",
   "midnight-garden": "50% 60%",
