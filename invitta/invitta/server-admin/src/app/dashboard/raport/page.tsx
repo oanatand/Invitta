@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { ReportExport } from "@/components/report/ReportExport";
 import { ReportFilterBar } from "@/components/report/ReportFilterBar";
 import { ReportView } from "@/components/report/ReportView";
 import { Label } from "@/components/ui/label";
@@ -16,8 +16,9 @@ export default function ReportPage() {
   const { data: events = [], isPending: eventsPending } = useReportEvents();
 
   // The report always shows the dashboard's active invitation, so Raport, RSVP and Mese agree.
+  // An unpaid invitation is flagged by the dashboard's banner above every page; the report itself
+  // just shows what there is (usually the empty state, since guests cannot answer yet).
   const eventId = session?.invitation?.id ?? events[0]?.id;
-  const unpaid = Boolean(session?.invitation) && session?.invitation?.id === eventId && !session?.paid;
 
   // Filters belong to the event they were set for: switching the active invitation (here or
   // elsewhere in the dashboard) starts from a clean slate.
@@ -62,23 +63,6 @@ export default function ReportPage() {
         )}
       </div>
 
-      {unpaid && (
-        <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-card p-5 sm:p-6">
-          <div className="max-w-xl">
-            <p className="font-serif text-xl">Invitația nu este activă încă</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Până la plată, linkul nu este publicat și invitații nu pot răspunde, așa că raportul nu primește confirmări noi.
-            </p>
-          </div>
-          <Link
-            href="/dashboard/plata"
-            className="inline-flex rounded-[4px] bg-primary px-5 py-2.5 text-sm text-primary-foreground hover:opacity-90"
-          >
-            Activează invitația
-          </Link>
-        </div>
-      )}
-
       {error ? (
         <p role="alert" className="rounded-md border border-border bg-card p-8 text-sm text-destructive">
           {error.message}
@@ -89,15 +73,26 @@ export default function ReportPage() {
         </p>
       ) : isPending || !data ? (
         <Skeleton className="h-64 w-full rounded-md" />
-      ) : data.event.totalGuests === 0 ? (
-        <ReportView report={data.report} />
       ) : (
         <div className="space-y-6">
-          <ReportFilterBar key={`${eventId}-${state.resets}`} filters={filters} guests={data.guests} onChange={setFilters} />
-          {/* Dimmed only while a new filter combination loads — not on the 10-second background refresh. */}
-          <div aria-busy={isPlaceholderData} className={`transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}>
-            <ReportView report={data.report} filtered={data.filtered} onResetFilters={resetFilters} />
-          </div>
+          {/* Same filters as the view below, so an export matches what is on screen. */}
+          <ReportExport
+            eventId={data.event.id}
+            filters={filters}
+            filteredCount={data.report.kpis.totalGuests}
+            totalCount={data.event.totalGuests}
+          />
+          {data.event.totalGuests === 0 ? (
+            <ReportView report={data.report} />
+          ) : (
+            <>
+              <ReportFilterBar key={`${eventId}-${state.resets}`} filters={filters} guests={data.guests} onChange={setFilters} />
+              {/* Dimmed only while a new filter combination loads — not on the 10-second background refresh. */}
+              <div aria-busy={isPlaceholderData} className={`transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}>
+                <ReportView report={data.report} filtered={data.filtered} onResetFilters={resetFilters} />
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

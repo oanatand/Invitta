@@ -31,11 +31,18 @@ export async function seedInvitation(db: TestDb, opts: { email?: string; slug?: 
 export async function seedGroup(
   db: TestDb,
   invitationId: string,
-  g: { name: string; status?: RsvpStatus; people?: number; menu?: MenuType | null; members?: string[] },
+  g: { name: string; status?: RsvpStatus; people?: number; menu?: MenuType | null; message?: string | null; members?: string[] },
 ) {
   const [group] = await db
     .insert(guestGroups)
-    .values({ invitationId, name: g.name, status: g.status ?? "asteptare", people: g.people ?? 1, menu: g.menu ?? null })
+    .values({
+      invitationId,
+      name: g.name,
+      status: g.status ?? "asteptare",
+      people: g.people ?? 1,
+      menu: g.menu ?? null,
+      message: g.message ?? null,
+    })
     .returning();
   const members = g.members ?? [g.name];
   await db.insert(guests).values(
