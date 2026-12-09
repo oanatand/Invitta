@@ -1,6 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ReportRowView } from "@/lib/api";
-import { STATUS_COLOR } from "./palette";
+import { STATUS_COLOR, STATUS_LABEL } from "./palette";
 
 const head = "h-auto px-4 py-3 text-left font-normal sm:px-6";
 const cell = "px-4 py-4 align-top sm:px-6";
@@ -18,7 +18,7 @@ export function GuestTable({ rows }: { rows: ReportRowView[] }) {
             <TableHead className={`${head} sticky left-0 z-10 bg-secondary`}>Nume</TableHead>
             <TableHead className={head}>Status RSVP</TableHead>
             <TableHead className={head}>Meniu ales</TableHead>
-            <TableHead className={`${head} whitespace-nowrap`}>+1 / Nr. participanți</TableHead>
+            <TableHead className={`${head} whitespace-nowrap`}>Persoane</TableHead>
             <TableHead className={head}>Mențiuni speciale</TableHead>
           </TableRow>
         </TableHeader>
@@ -29,7 +29,7 @@ export function GuestTable({ rows }: { rows: ReportRowView[] }) {
               <TableCell className={`${cell} whitespace-nowrap`}>
                 <span className="inline-flex items-center gap-2">
                   <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_COLOR[r.status] }} aria-hidden />
-                  {r.statusLabel}
+                  {STATUS_LABEL[r.status]}
                 </span>
               </TableCell>
               <TableCell className={`${cell} text-muted-foreground`}>{r.menuLabel ?? "—"}</TableCell>

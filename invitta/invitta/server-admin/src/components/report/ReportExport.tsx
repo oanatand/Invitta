@@ -65,6 +65,7 @@ export function ReportExport({
   filters,
   filteredCount,
   totalCount,
+  disabled = false,
 }: {
   eventId: string;
   filters: ReportFilters;
@@ -72,6 +73,8 @@ export function ReportExport({
   filteredCount: number;
   /** All guests of the event. */
   totalCount: number;
+  /** Nothing to export yet. */
+  disabled?: boolean;
 }) {
   const [busy, setBusy] = useState<Format | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +99,7 @@ export function ReportExport({
         {(["xlsx", "pdf"] as const).map((format) => (
           <DropdownMenu key={format}>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" disabled={busy !== null} aria-busy={busy === format} className="h-11 rounded-[4px] bg-card sm:h-10">
+              <Button type="button" variant="outline" disabled={busy !== null || disabled} aria-busy={busy === format} className="h-11 rounded-[4px] bg-card sm:h-10">
                 {busy === format ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />}
                 {busy === format ? "Se generează..." : `Export ${FORMAT_LABEL[format]}`}
                 {busy !== format && <ChevronDown className="opacity-60" aria-hidden />}

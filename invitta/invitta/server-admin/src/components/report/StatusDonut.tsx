@@ -3,7 +3,7 @@
 import { Cell, Pie, PieChart } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import type { Report } from "@/lib/api";
-import { STATUS_COLOR } from "./palette";
+import { STATUS_COLOR, STATUS_LABEL } from "./palette";
 
 const fmtPct = (p: number) => `${p.toLocaleString("ro-RO")}%`;
 
@@ -17,7 +17,7 @@ export function StatusDonut({ status, total }: { status: Report["status"]; total
     );
   }
   const config = Object.fromEntries(
-    status.map((s) => [s.key, { label: s.label, color: STATUS_COLOR[s.key] }]),
+    status.map((s) => [s.key, { label: STATUS_LABEL[s.key], color: STATUS_COLOR[s.key] }]),
   ) satisfies ChartConfig;
   const data = status.filter((s) => s.count > 0);
 
@@ -34,7 +34,7 @@ export function StatusDonut({ status, total }: { status: Report["status"]; total
                   nameKey="key"
                   formatter={(value, _name, item) => (
                     <span className="flex w-full justify-between gap-4">
-                      <span>{item.payload.label}</span>
+                      <span>{STATUS_LABEL[item.payload.key as keyof typeof STATUS_LABEL]}</span>
                       <span className="font-medium tabular-nums">
                         {String(value)} · {fmtPct(item.payload.percent)}
                       </span>
@@ -63,7 +63,7 @@ export function StatusDonut({ status, total }: { status: Report["status"]; total
         </ChartContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-medium tabular-nums">{total}</span>
-          <span className="text-xs text-muted-foreground">invitați</span>
+          <span className="text-xs text-muted-foreground">{total === 1 ? "invitat" : "invitați"}</span>
         </div>
       </div>
 
@@ -72,7 +72,7 @@ export function StatusDonut({ status, total }: { status: Report["status"]; total
           <li key={s.key} className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2">
               <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: STATUS_COLOR[s.key] }} aria-hidden />
-              {s.label}
+              {STATUS_LABEL[s.key]}
             </span>
             <span className="tabular-nums">
               <span className="font-medium">{s.count}</span>

@@ -84,7 +84,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-ivory/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
         <Link href="/" className="font-serif text-2xl tracking-tight">
-          Invitta<span className="text-champagne"> · </span><span className="text-base tracking-[0.3em] uppercase">RSVP</span>
+          Invitta<span className="text-champagne"> · </span>RSVP
         </Link>
         <nav className="hidden items-center gap-10 text-sm text-muted-foreground md:flex">
           <Link href="/#features" className="hover:text-foreground transition-colors">{t.features}</Link>

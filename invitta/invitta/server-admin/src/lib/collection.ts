@@ -1,3 +1,4 @@
+import { cardDate, upcoming } from "@/lib/dates";
 import { MODEL_IMAGES } from "@/lib/assets";
 import { DEMOS } from "@/lib/demos";
 
@@ -39,7 +40,7 @@ export const COLLECTION: CollectionModel[] = DEMOS.map((d, i) => ({
   mood: d.mood,
   bride: d.bride,
   groom: d.groom,
-  date: d.dateLabel,
+  date: cardDate(upcoming(d.dateISO).date),
   numeral: ROMAN[i] ?? String(i + 1),
   image: MODEL_IMAGES[d.slug],
   ...(EXTRAS[d.slug] ?? { includes: "" }),
@@ -48,3 +49,6 @@ export const COLLECTION: CollectionModel[] = DEMOS.map((d, i) => ({
 
 /** The recommended designs for the landing page (flagged `featured`, capped at FEATURED_MAX). */
 export const FEATURED = COLLECTION.filter((m) => m.featured).slice(0, FEATURED_MAX);
+
+/** Display name of a model from its slug ("" when unknown). */
+export const modelName = (slug?: string) => COLLECTION.find((m) => m.slug === slug)?.name ?? "";

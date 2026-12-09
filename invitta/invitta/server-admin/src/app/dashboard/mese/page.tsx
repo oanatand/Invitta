@@ -34,8 +34,13 @@ export default function Tables() {
   const invitationId = session?.invitation?.id;
   const qc = useQueryClient();
   const { data: invitation } = useInvitation(invitationId);
-  const { data: tables = [] } = useTables(invitationId);
-  const { data: groups = [] } = useGuestGroups(invitationId);
+  const { data: tablesData, isPending: tablesPending } = useTables(invitationId);
+  const { data: groupsData, isPending: groupsPending } = useGuestGroups(invitationId);
+  // Until both answers are in, show a loading state, never "no tables yet".
+  const loading = Boolean(invitationId) && (tablesPending || groupsPending);
+  const tables = useMemo(() => tablesData ?? [], [tablesData]);
+  const groups = useMemo(() => groupsData ?? [], [groupsData]);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [zoom, setZoom] = useState(100);
   const [selected, setSelected] = useState<string | null>(null);
@@ -123,17 +128,33 @@ export default function Tables() {
       {/* Toolbar */}
       <div className="border-b border-border bg-card px-4 sm:px-8 py-3 flex flex-wrap items-center gap-2">
         <NewTableDialog onCreate={addTable} />
-        <ToolbarButton icon="＋">Element nou</ToolbarButton>
-        <ToolbarButton icon="◐">Grup nou</ToolbarButton>
+        <ToolbarButton icon="＋" soon>Element nou</ToolbarButton>
+        <ToolbarButton icon="◐" soon>Grup nou</ToolbarButton>
         <Separator orientation="vertical" className="mx-2 h-6 hidden sm:block" />
-        <ToolbarButton icon="▦">Sumar</ToolbarButton>
-        <ToolbarButton icon="↗">Export</ToolbarButton>
-        <ToolbarButton icon="◉">3D</ToolbarButton>
-        <ToolbarButton icon="?">Ajutor</ToolbarButton>
+        <ToolbarButton icon="▦" soon>Sumar</ToolbarButton>
+        <ToolbarButton icon="↗" soon>Export</ToolbarButton>
+        <ToolbarButton icon="◉" soon>3D</ToolbarButton>
+        <ToolbarButton icon="?" onClick={() => setHelpOpen(true)}>Ajutor</ToolbarButton>
         <div className="ml-auto flex items-center gap-2 text-xs text-champagne">
           <span className="h-2 w-2 rounded-full bg-champagne" /> Salvat automat
         </div>
       </div>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cum aranjezi mesele</DialogTitle>
+          </DialogHeader>
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>Apasă „Masă nouă” și alege forma, numărul de locuri și o culoare.</li>
+            <li>Invitații care au răspuns „Vine” apar în stânga, la „Neasignați”. Caută-i după nume.</li>
+            <li>Trage un invitat peste o masă ca să îl așezi. Trage-l înapoi în listă ca să îl scoți de la masă.</li>
+            <li>Folosește − și ＋ din partea de jos ca să mărești sau să micșorezi planul.</li>
+            <li>Modificările se salvează automat.</li>
+          </ol>
+          <p className="text-xs text-muted-foreground">Apasă Esc ca să închizi această fereastră.</p>
+        </DialogContent>
+      </Dialog>
 
       {error && (
         <p role="alert" className="border-b border-border bg-destructive/10 px-4 py-2 text-sm text-destructive sm:px-8">{error}</p>
@@ -159,8 +180,9 @@ export default function Tables() {
             className="flex-1 overflow-y-auto px-3 py-4"
           >
             <p className="px-2 text-[10px] uppercase tracking-[0.3em] text-muted-foreground mb-3">
-              Neasignați ({visibleGroups.reduce((a, g) => a + g.members.filter((m) => !assigned.has(m.id)).length, 0)})
+              Neasignați ({loading ? "…" : visibleGroups.reduce((a, g) => a + g.members.filter((m) => !assigned.has(m.id)).length, 0)})
             </p>
+            {loading && <p role="status" className="px-2 text-sm text-muted-foreground">Se încarcă invitații…</p>}
 
             <div className="space-y-4">
               {visibleGroups.map((g) => (
@@ -221,7 +243,12 @@ export default function Tables() {
                   onSeatsChange={(seats) => updateTable(t.id, { seats })}
                 />
               ))}
-              {tables.length === 0 && (
+              {loading && (
+                <div role="status" className="m-auto py-32 text-center text-muted-foreground">
+                  <p className="font-serif text-2xl">Se încarcă mesele…</p>
+                </div>
+              )}
+              {!loading && tables.length === 0 && (
                 <div className="m-auto text-center text-muted-foreground py-32">
                   <p className="font-serif text-2xl">Nicio masă încă</p>
                   <p className="mt-2 text-sm">Folosește „Masă nouă” pentru a începe</p>
@@ -234,13 +261,13 @@ export default function Tables() {
           <div className="sticky bottom-0 flex items-center justify-between gap-4 border-t border-border bg-ivory/95 backdrop-blur-xl px-6 py-3">
             <p className="text-xs text-muted-foreground">
               <span className="font-serif text-base text-foreground">{totalAssigned}</span> / {totalSeats} locuri ocupate ·{" "}
-              <span className="font-serif text-base text-foreground">{tables.length}</span> mese
+              <span className="font-serif text-base text-foreground">{tables.length}</span> {tables.length === 1 ? "masă" : "mese"}
             </p>
             <div className="flex items-center gap-1">
-              <ZoomBtn onClick={() => setZoom(Math.max(50, zoom - 10))}>−</ZoomBtn>
+              <ZoomBtn label="Micșorează" onClick={() => setZoom(Math.max(50, zoom - 10))}>−</ZoomBtn>
               <span className="text-xs tabular-nums w-12 text-center">{zoom}%</span>
-              <ZoomBtn onClick={() => setZoom(Math.min(150, zoom + 10))}>＋</ZoomBtn>
-              <ZoomBtn onClick={() => setZoom(100)}>⟲</ZoomBtn>
+              <ZoomBtn label="Mărește" onClick={() => setZoom(Math.min(150, zoom + 10))}>＋</ZoomBtn>
+              <ZoomBtn label="Resetează zoomul" onClick={() => setZoom(100)}>⟲</ZoomBtn>
             </div>
           </div>
         </main>
@@ -249,17 +276,24 @@ export default function Tables() {
   );
 }
 
-function ToolbarButton({ icon, children }: { icon: string; children: React.ReactNode }) {
+function ToolbarButton({ icon, children, onClick, soon }: { icon: string; children: React.ReactNode; onClick?: () => void; /** Not built yet: shown, but switched off. */ soon?: boolean }) {
   return (
-    <Button variant="secondary" size="sm" className="rounded-full bg-secondary/50 hover:bg-secondary px-4 py-2 h-auto text-xs font-normal text-foreground shadow-none">
-      <span className="text-champagne">{icon}</span> {children}
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={onClick}
+      disabled={soon}
+      title={soon ? "În curând" : undefined}
+      className="rounded-full bg-secondary/50 hover:bg-secondary px-4 py-2 h-auto text-xs font-normal text-foreground shadow-none"
+    >
+      <span className="text-champagne" aria-hidden="true">{icon}</span> {children}
     </Button>
   );
 }
 
-function ZoomBtn({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+function ZoomBtn({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
   return (
-    <Button variant="outline" size="icon" onClick={onClick} className="h-8 w-8 rounded-full border-border bg-transparent shadow-none hover:bg-secondary text-sm font-normal">
+    <Button variant="outline" size="icon" onClick={onClick} aria-label={label} className="h-8 w-8 rounded-full border-border bg-transparent shadow-none hover:bg-secondary text-sm font-normal">
       {children}
     </Button>
   );

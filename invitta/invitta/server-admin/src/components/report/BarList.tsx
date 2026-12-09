@@ -10,8 +10,8 @@ export type BarItem = { key: string; label: string; value: number; note?: string
  * at phone width). Lengths are relative to the largest value, so a later stage that is larger than
  * the previous one (companions in the funnel) simply draws longer. A zero draws nothing.
  */
-export function BarList({ items, label }: { items: BarItem[]; label: string }) {
-  const max = Math.max(1, ...items.map((i) => i.value));
+export function BarList({ items, label, maxValue }: { items: BarItem[]; label: string; /** Value that fills the whole bar (default: the largest item). */ maxValue?: number }) {
+  const max = Math.max(1, maxValue ?? 0, ...(maxValue ? [] : items.map((i) => i.value)));
   return (
     <TooltipProvider delayDuration={100}>
       <ol aria-label={label} className="space-y-4">

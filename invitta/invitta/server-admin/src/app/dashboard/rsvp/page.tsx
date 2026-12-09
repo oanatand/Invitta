@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ReportFilters } from "@/lib/api";
 import { useReport, useReportEvents } from "@/lib/queries";
+import { modelName } from "@/lib/collection";
 import { setActiveInvitation, useSession } from "@/lib/session";
 
 export default function ReportPage() {
@@ -43,7 +44,7 @@ export default function ReportPage() {
           </h1>
         </div>
         {events.length > 0 && (
-          <div className="w-full sm:w-72">
+          <div className="w-full sm:w-96">
             <Label htmlFor="report-event" className="text-xs font-normal uppercase tracking-[0.2em] text-muted-foreground">
               Eveniment
             </Label>
@@ -54,7 +55,7 @@ export default function ReportPage() {
               <SelectContent>
                 {events.map((e) => (
                   <SelectItem key={e.id} value={e.id}>
-                    {e.name}
+                    {[e.name, modelName(session?.invitations.find((i) => i.id === e.id)?.modelSlug), session?.invitations.find((i) => i.id === e.id)?.paid ? "Activă" : "Neplătită"].filter(Boolean).join(" · ")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -81,15 +82,16 @@ export default function ReportPage() {
             filters={filters}
             filteredCount={data.report.kpis.totalGuests}
             totalCount={data.event.totalGuests}
+            disabled={data.event.totalGuests === 0}
           />
           {data.event.totalGuests === 0 ? (
-            <ReportView report={data.report} />
+            <ReportView report={data.report} unpaid={!session?.paid} />
           ) : (
             <>
               <ReportFilterBar key={`${eventId}-${state.resets}`} filters={filters} guests={data.guests} onChange={setFilters} />
               {/* Dimmed only while a new filter combination loads — not on the 10-second background refresh. */}
               <div aria-busy={isPlaceholderData} className={`transition-opacity ${isPlaceholderData ? "opacity-60" : ""}`}>
-                <ReportView report={data.report} filtered={data.filtered} onResetFilters={resetFilters} />
+                <ReportView report={data.report} filtered={data.filtered} filters={filters} totalAll={data.event.totalGuests} onResetFilters={resetFilters} />
               </div>
             </>
           )}

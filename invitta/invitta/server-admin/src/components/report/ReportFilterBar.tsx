@@ -151,7 +151,7 @@ export function ReportFilterBar({
     <section aria-label="Filtre" className="rounded-md border border-border bg-card p-5 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-sans text-xs font-normal uppercase leading-normal tracking-[0.2em] text-muted-foreground">
-          Filtre{count ? ` · ${count} active` : ""}
+          Filtre{count ? ` · ${count} ${count === 1 ? "activ" : "active"}` : ""}
         </h2>
         <Button
           type="button"

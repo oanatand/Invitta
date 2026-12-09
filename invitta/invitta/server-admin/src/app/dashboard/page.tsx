@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { daysUntil, useInvitation, useStats } from "@/lib/queries";
+import { longDate } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { useSession } from "@/lib/session";
 
 function ActionLink({ href, title, desc }: { href: string; title: string; desc: string }) {
@@ -26,13 +28,29 @@ export default function DashboardHome() {
   const { data: invitation } = useInvitation(invitationId);
   const { data: stats } = useStats(invitationId);
 
-  const firstName = session?.name.split(/[\s&]+/)[0] ?? "";
+  // "Ioana si Mihai" / "Ioana & Mihai" → both names; a single name → just that one.
+  const names = session?.name.split(/\s*(?:&|\bși\b|\bsi\b)\s*/i).map((n) => n.trim()).filter(Boolean) ?? [];
+  const greeting =
+    names.length > 1 ? `Bine ați venit, ${names.slice(0, -1).join(", ")} și ${names.at(-1)}` : names[0] ? `Bine ai venit, ${names[0].split(/\s+/)[0]}` : "Bine ai venit";
   const days = daysUntil(invitation?.content.date);
+  const eventDate = longDate(invitation?.content.date);
+  const deadline = typeof invitation?.content.rsvpDeadline === "string" ? invitation.content.rsvpDeadline : "";
+  const daysToDeadline = daysUntil(deadline);
+  const hasAnswers = (stats?.totalGuests ?? 0) > 0;
+  let message = "Încă nu ai o invitație. Alege un model pentru a începe.";
+  if (hasInvite) {
+    if (days !== null && days < 0) message = `Nunta a avut loc pe ${eventDate}. Felicitări!`;
+    else if (!session?.paid) message = "Activează invitația ca să poți trimite linkul și să primești confirmările.";
+    else if (!hasAnswers) message = "Trimite linkul invitației ca să primești primele confirmări.";
+    else if (daysToDeadline !== null && daysToDeadline >= 0)
+      message = daysToDeadline === 0 ? "Astăzi e ultima zi pentru confirmări." : `Mai sunt ${plural(daysToDeadline, "zi", "zile")} până la termenul de confirmare.`;
+    else message = "Iată o privire calmă asupra confirmărilor și a organizării.";
+  }
   const dateLabel = typeof invitation?.content.dateLabel === "string" ? invitation.content.dateLabel : "";
   const tiles = [
-    { label: "Participanți reali", value: stats?.attendees ?? 0, accent: true },
-    { label: "Răspunsuri „Nu”", value: stats?.no ?? 0 },
-    { label: "Total invitați", value: stats?.totalGuests ?? 0 },
+    { label: "Persoane confirmate", note: "inclusiv însoțitorii", value: stats?.attendees ?? 0, accent: true },
+    { label: "Invitații (persoane sau grupuri)", value: stats?.totalGuests ?? 0 },
+    { label: "Nu vin", value: stats?.no ?? 0 },
   ];
 
   return (
@@ -43,18 +61,15 @@ export default function DashboardHome() {
           {days !== null && days >= 0 ? ` · ${days} zile rămase` : ""}
         </p>
       )}
-      <h1 className="mt-3 font-serif text-5xl text-balance">Bine ai venit{firstName ? `, ${firstName}` : ""}</h1>
-      <p className="mt-4 text-muted-foreground max-w-lg">
-        {hasInvite
-          ? "Totul merge perfect pentru ziua voastră. Iată o privire calmă asupra organizării."
-          : "Încă nu ai o invitație. Alege un model pentru a începe."}
-      </p>
+      <h1 className="mt-3 font-serif text-5xl text-balance">{greeting}</h1>
+      <p className="mt-4 text-muted-foreground max-w-lg">{message}</p>
 
       <div className="mt-12 grid grid-cols-2 gap-4 md:grid-cols-3">
         {tiles.map((s) => (
           <div key={s.label} className={`rounded-md border border-border p-6 ${s.accent ? "bg-noir text-ivory" : "bg-card"}`}>
             <p className={`text-xs uppercase tracking-[0.2em] ${s.accent ? "text-ivory/60" : "text-muted-foreground"}`}>{s.label}</p>
             <p className="mt-4 font-serif text-5xl">{s.value}</p>
+            {s.note && <p className="mt-1 text-xs text-ivory/60">{s.note}</p>}
           </div>
         ))}
       </div>

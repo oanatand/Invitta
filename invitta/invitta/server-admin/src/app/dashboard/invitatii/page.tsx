@@ -1,5 +1,6 @@
 "use client";
 
+import { plural } from "@/lib/plural";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -63,7 +64,7 @@ function InvitationCard({ inv, active, index, total }: { inv: InvitationSummary;
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
           {paid ? `invitta.ro/${inv.slug} · ` : ""}
-          {stats?.yes ?? 0} confirmări
+          {plural(stats?.yes ?? 0, "invitație confirmată", "invitații confirmate")}
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button onClick={go("/dashboard/invitatie")}>Editează invitația</Button>

@@ -8,6 +8,7 @@ import { BackLink } from "@/components/BackLink";
 import { Illustration, MenuFrame, Stars } from "@/components/InvitationArt";
 import { MODEL_IMAGES } from "@/lib/assets";
 import { eventDayLabel } from "@/lib/event-date";
+import { isPast, longDate } from "@/lib/dates";
 import { BurgundyCountdown, BurgundyDetails, BurgundyHero, BurgundySchedule, BurgundyThanks, EnvelopeGate } from "@/components/BurgundyParts";
 import { HeroTimer, useCountdown } from "@/components/HeroTimer";
 import { mapsEmbedUrl, mapsUrl } from "@/lib/maps";
@@ -24,7 +25,7 @@ import {
   type ScheduleItem,
 } from "@/lib/invitation-content";
 
-type Section = { key: string; label: string; enabled: boolean; bgImage?: string; bgColor?: string; font?: string };
+type Section = { key: string; label: string; enabled: boolean; bgImage?: string; bgPos?: string; bgDim?: number; bgColor?: string; font?: string };
 type Data = Record<string, any> & { sections?: Section[] };
 
 const FONT_MAP: Record<string, string> = Object.fromEntries(HEADER_FONTS.map((f) => [f.id, f.family]));
@@ -97,7 +98,7 @@ export function InvitationRenderer({
   const has = (k: string) => enabled.some((s) => s.key === k);
 
   return (
-    <div className="min-h-screen" style={{ background: bgOf(data), color: "#f7f3ea", fontVariantNumeric: "lining-nums" }}>
+    <div data-invitation className="min-h-screen" style={{ background: bgOf(data), color: "#f7f3ea", fontVariantNumeric: "lining-nums" }}>
       {data.__burgundy && data.envelope !== false && <EnvelopeGate data={data} />}
       {data.__burgundy ? (
         // The cover carries the names and date, so this model only needs a way back.
@@ -112,9 +113,18 @@ export function InvitationRenderer({
       )}
 
       <div className="scroll-smooth">
-        {enabled.map((s) => (
-          <SectionBlock key={s.key} section={s} data={data} slug={slug} />
-        ))}
+        {enabled.map((s) => {
+          // Civil ceremony, religious ceremony and party are one section with one background:
+          // the first of them hosts all of them, the others draw nothing.
+          if (isPlace(s.key)) {
+            const places = enabled.filter((x) => isPlace(x.key));
+            if (places[0].key !== s.key) return null;
+            const pick = <K extends keyof Section>(k: K) => places.find((x) => x[k])?.[k];
+            const host: Section = { ...s, bgImage: pick("bgImage"), bgPos: pick("bgPos"), bgDim: pick("bgDim"), bgColor: pick("bgColor"), font: pick("font") };
+            return <SectionBlock key="places" section={host} data={data} slug={slug} />;
+          }
+          return <SectionBlock key={s.key} section={s} data={data} slug={slug} />;
+        })}
       </div>
     </div>
   );
@@ -137,7 +147,7 @@ function TopNav({ data, has, showClose, backHref }: { data: Data; has: (k: strin
         {data.navTitleShow !== false ? (
           <div className="text-ivory [text-shadow:0_1px_12px_rgba(0,0,0,0.45)]">
             <div className="font-serif text-lg sm:text-xl" style={navStyle}>{data.navTitle}</div>
-            <div className="italic text-xs opacity-80 mt-0.5" style={{ fontFamily: navFamily ?? SCRIPT_FONT, fontSize: 14 }}>
+            <div className="italic text-xs opacity-80 mt-0.5" style={{ fontFamily: navFamily ?? '"Cormorant Garamond", serif', fontSize: 15 }}>
               {data.navSub ?? data.dateLabel ?? ""}
             </div>
           </div>
@@ -225,11 +235,11 @@ function SectionBlock({ section, data, slug }: { section: Section; data: Data; s
     <div className={`relative overflow-hidden${secFont ? " sec-font" : ""}`} style={{ background: bg, ...vars }}>
       {img && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: section.bgPos || undefined }} />
       )}
-      {img && <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.45)" }} />}
+      {img && !!section.bgDim && <div className="absolute inset-0" style={{ background: `rgba(0,0,0,${section.bgDim / 100})` }} />}
       {data.__midnight && <Stars seed={section.key} />}
-      <div className="relative z-10">
+      <div className={`relative z-10${img ? " [text-shadow:0_1px_18px_rgba(0,0,0,0.45)]" : ""}`}>
         <SectionInner section={section} data={{ ...data, __transparent: true }} slug={slug} />
       </div>
     </div>
@@ -241,15 +251,18 @@ function SectionInner({ section, data, slug }: { section: Section; data: Data; s
     case "hero":
       return data.__burgundy ? <BurgundyHero data={data} /> : <HeroSection data={data} />;
     case "countdown":
-      return data.__burgundy ? <BurgundyCountdown data={data} /> : <CountdownSection data={data} />;
+      return (
+        <>
+          {data.__burgundy ? <BurgundyCountdown data={data} /> : <CountdownSection data={data} />}
+          {data.showParents && <ParentsSection data={data} />}
+        </>
+      );
     case "quote":
       return <QuoteSection data={data} />;
     case "gallery":
       return <GallerySection data={data} />;
     case "couple":
       return <CoupleSection data={data} />;
-    case "parents":
-      return <ParentsSection data={data} />;
     case "civil":
     case "religious":
     case "party":
@@ -279,20 +292,11 @@ const isPlace = (k: string) => ["civil", "religious", "party"].includes(k);
  * - stacked (the default): every ceremony is its own section, one under another, each with its own background;
  * - columns / timeline: the ceremonies that follow each other form one block (one background, the first one's).
  */
-function EventDetailsAnchor({ data, sectionKey }: { data: Data; sectionKey: string }) {
-  const enabled = ((data.sections ?? []) as Section[]).filter((s) => s.enabled);
-  const idx = enabled.findIndex((s) => s.key === sectionKey);
-  if (idx < 0) return null;
+function EventDetailsAnchor({ data }: { data: Data; sectionKey: string }) {
+  const places = ((data.sections ?? []) as Section[]).filter((s) => s.enabled && isPlace(s.key)).map((s) => s.key);
+  if (places.length === 0) return null;
   const layout = data.detailsLayout === "columns" || data.detailsLayout === "timeline" ? data.detailsLayout : "stacked";
-  if (layout === "stacked") {
-    const first = enabled.find((s) => isPlace(s.key))?.key === sectionKey;
-    return <EventDetailsSection data={data} places={[sectionKey]} withTitle={first} layout="stacked" />;
-  }
-  if (idx > 0 && isPlace(enabled[idx - 1].key)) return null; // belongs to the block above
-  const run: string[] = [];
-  for (let i = idx; i < enabled.length && isPlace(enabled[i].key); i++) run.push(enabled[i].key);
-  const firstRun = !enabled.slice(0, idx).some((s) => isPlace(s.key));
-  return <EventDetailsSection data={data} places={run} withTitle={firstRun} layout={layout} />;
+  return <EventDetailsSection data={data} places={places} withTitle layout={layout} />;
 }
 
 /* ============================ Hero ============================ */
@@ -305,11 +309,12 @@ function HeroSection({ data }: { data: Data }) {
     <section id="ce" className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center text-center px-6" style={{ background: bgOf(data) }}>
       {data.heroImage && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={data.heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={data.heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: data.heroImagePos || undefined }} />
       )}
+      {data.heroImage && !!data.heroImageDim && <div className="absolute inset-0" style={{ background: `rgba(0,0,0,${data.heroImageDim / 100})` }} />}
       <div className={`relative z-10 animate-fade-in pt-24 pb-16 ${data.__lightHero ? "text-noir" : "text-ivory [text-shadow:0_1px_18px_rgba(0,0,0,0.45)]"}`}>
         <p className="uppercase tracking-[0.4em] opacity-90" style={{ fontSize: `${11 * headerScale(data)}px` }}>{data.heroIntro}</p>
-        {data.heroSmallShow !== false && data.heroSmall && <p className="mt-3 opacity-80" style={{ fontSize: `${1.125 * headerScale(data)}rem` }}>{data.heroSmall}</p>}
+        {data.heroSmall && <p className="mt-3 opacity-80" style={{ fontSize: `${1.125 * headerScale(data)}rem` }}>{data.heroSmall}</p>}
 
         <h1
           className={`mt-10 ${data.__lightHero ? "text-noir" : "text-white"}`}
@@ -333,7 +338,7 @@ function ProgramListSection({ data }: { data: Data }) {
   const items: ScheduleItem[] = (Array.isArray(data.schedule) ? data.schedule : []).filter((it: ScheduleItem) => it.time || it.title);
   if (items.length === 0) return null;
   return (
-    <section id="program" className="px-6 py-24">
+    <section id="program" className="px-6 py-14 sm:py-16">
       <div className="mx-auto max-w-xl text-center">
         <h2 {...H(data, "", "text-5xl sm:text-6xl")}>{data.scheduleTitle || "Programul evenimentului"}</h2>
         <ol className="mt-14 text-left">
@@ -359,7 +364,7 @@ function ScheduleSection({ data }: { data: Data }) {
   const items: ScheduleItem[] = Array.isArray(data.schedule) ? data.schedule : [];
   if (items.length === 0) return null;
   return (
-    <section id="program" className="px-6 py-24 text-ivory">
+    <section id="program" className="px-6 py-14 sm:py-16 text-ivory">
       <div className="mx-auto max-w-2xl text-center">
         {data.dateLabel && (
           <p className="text-[11px] uppercase tracking-[0.4em] opacity-70">{data.dateLabel}</p>
@@ -419,7 +424,7 @@ function MenuSection({ data }: { data: Data }) {
   const courses: MenuCourse[] = Array.isArray(data.menuCourses) ? data.menuCourses : [];
   if (courses.length === 0 && !data.menuTitle) return null;
   return (
-    <section id="meniu" className="px-6 py-24 text-ivory">
+    <section id="meniu" className="px-6 py-14 sm:py-16 text-ivory">
       <div className="mx-auto max-w-2xl text-center">
         <h2 className="text-6xl sm:text-7xl" style={{ fontFamily: SCRIPT_FONT, lineHeight: 1 }}>
           {data.menuTitle || "Cina"}
@@ -453,9 +458,9 @@ function CountdownSection({ data }: { data: Data }) {
   const city = [data.partyCity, data.religiousCity, data.civilCity].find(Boolean) || "";
 
   return (
-    <section id="cand" className="px-6 py-24">
+    <section id="cand" className="px-6 py-14 sm:py-16">
       <div className="mx-auto max-w-3xl text-center">
-        <p {...L(data, 42)}>nunta noastră</p>
+        <p {...L(data, 42)}>Nunta noastră</p>
         <h2 {...H(data, "mt-3", "text-5xl sm:text-6xl")}>{day}</h2>
         {data.time && <p className="mt-5 font-serif text-2xl">{`La ora ${data.time}`}</p>}
         {city && <p {...L(data, 32, "mt-4")}>{city}</p>}
@@ -470,7 +475,7 @@ function CountdownSection({ data }: { data: Data }) {
 function CoupleSection({ data }: { data: Data }) {
   if (!data.brideFirst && !data.groomFirst) return null;
   return (
-    <section className="px-6 py-20" style={{ background: bgOf(data) }}>
+    <section className="px-6 py-12 sm:py-14" style={{ background: bgOf(data) }}>
       <div className="mx-auto max-w-3xl grid sm:grid-cols-2 gap-10 text-center text-ivory">
         <div>
           <p className="text-[10px] uppercase tracking-[0.4em] opacity-70">Mireasă</p>
@@ -490,8 +495,8 @@ function CoupleSection({ data }: { data: Data }) {
 function ParentsSection({ data }: { data: Data }) {
   if (!data.parentsNames && !data.godparentsNames) return null;
   return (
-    <section className="px-6 py-20" style={{ background: bgOf(data) }}>
-      <div className="mx-auto max-w-2xl text-center space-y-12 text-ivory">
+    <section className="px-6 pb-14 pt-2 sm:pb-16">
+      <div className="mx-auto max-w-2xl text-center space-y-10 text-ivory">
         {data.parentsNames && (
           <div>
             <p {...L(data, 36)}>
@@ -596,7 +601,7 @@ function EventDetailsSection({
   );
 
   return (
-    <section id={withTitle ? "unde" : undefined} className={`relative px-6 ${withTitle ? "py-24 sm:py-28" : "py-16 sm:py-20"}`}>
+    <section id={withTitle ? "unde" : undefined} className={`relative px-6 ${withTitle ? "py-14 sm:py-16" : "py-10 sm:py-12"}`}>
       <div className="mx-auto max-w-6xl text-center">
         {withTitle && (
           <h2 {...H(data, "", "text-5xl sm:text-6xl")}>
@@ -607,7 +612,7 @@ function EventDetailsSection({
         {layout === "stacked" && (
           <div className={`mx-auto max-w-xl ${withTitle ? "mt-14" : ""}`}>
             {items.map((p, i) => (
-              <div key={p.key} className={`text-center ${i > 0 ? "mt-14 border-t border-current/15 pt-14" : ""}`}>
+              <div key={p.key} className={`text-center ${i > 0 ? "mt-10 border-t border-current/15 pt-10" : ""}`}>
                 {body(p, "text-5xl")}
               </div>
             ))}
@@ -682,7 +687,7 @@ function QuoteSection({ data }: { data: Data }) {
   if (!data.quoteText) return null;
   const font = data.__burgundy ? DIDONE : undefined;
   return (
-    <section id="citat" className="px-6 py-24">
+    <section id="citat" className="px-6 py-14 sm:py-16">
       <figure className="mx-auto max-w-2xl text-center">
         <span aria-hidden="true" className="block text-7xl leading-none opacity-40" style={{ fontFamily: SCRIPT_FONT }}>“</span>
         <blockquote className="font-serif text-2xl italic leading-snug sm:text-3xl" style={font ? { fontFamily: font, fontWeight: 300 } : undefined}>
@@ -736,7 +741,7 @@ function GallerySection({ data }: { data: Data }) {
   };
 
   return (
-    <section id="poze" className="px-6 py-20">
+    <section id="poze" className="px-6 py-12 sm:py-14">
       <div className="mx-auto max-w-md text-center">
         <h2 {...H(data, "", "text-5xl sm:text-6xl")}>Momentele noastre</h2>
 
@@ -799,7 +804,7 @@ function GallerySection({ data }: { data: Data }) {
 function StorySection({ data }: { data: Data }) {
   if (!data.storyTitle && !data.storyText) return null;
   return (
-    <section className="px-6 py-24">
+    <section className="px-6 py-14 sm:py-16">
       <div className="mx-auto max-w-3xl text-center">
         <h3 {...H(data, "", "text-5xl sm:text-6xl")}>{data.storyTitle || "Povestea noastră"}</h3>
         <div className="gold-divider mx-auto my-8 w-16" />
@@ -812,7 +817,7 @@ function StorySection({ data }: { data: Data }) {
 function ThanksSection({ data }: { data: Data }) {
   if (!data.thanksTitle && !data.thanksText) return null;
   return (
-    <section className="px-6 py-24" style={{ background: bgOf(data), color: "#f7f3ea" }}>
+    <section className="px-6 py-14 sm:py-16" style={{ background: bgOf(data), color: "#f7f3ea" }}>
       <div className="mx-auto max-w-2xl text-center">
         <h3 className="text-6xl" style={{ fontFamily: SCRIPT_FONT }}>{data.thanksTitle || "Cu drag"}</h3>
         <div className="gold-divider mx-auto my-8 w-16" />
@@ -829,6 +834,9 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
   const [form, setForm] = useState({ name: "", people: "1", menu: "standard", message: "" });
   const [state, setState] = useState<"idle" | "sending" | "done-yes" | "done-no">("idle");
   const [error, setError] = useState("");
+  const [nameError, setNameError] = useState(false);
+  const closed = live && isPast(data.rsvpDeadline);
+  const couple = [data.brideFirst, data.groomFirst].filter(Boolean).join(" și ");
 
   const field =
     "w-full rounded-[4px] px-5 py-3.5 text-sm bg-transparent border border-white/30 text-ivory placeholder:text-ivory/60 outline-none focus:border-white/70";
@@ -836,10 +844,17 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
 
   const send = async (attend: boolean) => {
     if (!form.name.trim()) {
-      setError("Te rugăm să scrii numele tău.");
+      setNameError(true);
+      document.getElementById("rsvp-name")?.focus();
       return;
     }
+    setNameError(false);
     setError("");
+    // Preview: the form works, but nothing is sent, so trying it never creates a real reply.
+    if (!live) {
+      setState(attend ? "done-yes" : "done-no");
+      return;
+    }
     setState("sending");
     try {
       await api(`/public/invitations/${slug}/rsvp`, {
@@ -859,7 +874,7 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
   };
 
   return (
-    <section id="confirmare" className="px-6 py-24" style={{ background: bgOf(data), color: "#f7f3ea" }}>
+    <section id="confirmare" className="px-6 py-14 sm:py-16" style={{ background: bgOf(data), color: "#f7f3ea" }}>
       <div className="mx-auto max-w-xl text-center">
         <h2 {...H(data, "", "text-6xl")}>Confirmare</h2>
 
@@ -869,56 +884,70 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
             <p className="mt-2 text-sm opacity-80">
               {state === "done-yes" ? "Confirmarea ta a fost trimisă cu drag." : "Ne pare rău că nu poți ajunge. Am notat răspunsul tău."}
             </p>
+            {!live && (
+              <button type="button" onClick={() => setState("idle")} className="mt-6 text-xs uppercase tracking-[0.25em] underline underline-offset-4 opacity-80 hover:opacity-100">
+                Încearcă din nou
+              </button>
+            )}
           </div>
         ) : (
           <>
+            {closed && (
+              <p role="status" className="mt-10 rounded-md border border-white/30 px-5 py-4 text-sm">
+                Termenul de confirmare a trecut.{couple ? ` Pentru modificări, contactați-i pe ${couple}.` : ""}
+              </p>
+            )}
             <form
-              className={`mt-12 space-y-6 text-left ${live ? "" : "pointer-events-none opacity-95"}`}
-              inert={!live}
+              className="mt-12 space-y-6 text-left"
               onSubmit={(e: FormEvent) => e.preventDefault()}
             >
               <div>
-                <div className={label}>Numele tău</div>
-                {live ? (
-                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={field} placeholder="Nume și prenume" />
-                ) : (
-                  <div className={field}>Nume și prenume</div>
+                <label htmlFor="rsvp-name" className={`block ${label}`}>Numele tău <span aria-hidden="true">*</span></label>
+                {(
+                  <input
+                    id="rsvp-name"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    aria-required="true"
+                    aria-invalid={nameError}
+                    aria-describedby={nameError ? "rsvp-name-error" : undefined}
+                    value={form.name}
+                    onChange={(e) => { setForm({ ...form, name: e.target.value }); if (nameError) setNameError(false); }}
+                    className={field}
+                    placeholder="Nume și prenume"
+                  />
                 )}
+                {nameError && <p id="rsvp-name-error" role="alert" className="mt-2 text-sm text-red-200">Te rugăm să scrii numele tău.</p>}
               </div>
               {data.askPeople !== false && (
                 <div>
-                  <div className={label}>Numărul de persoane</div>
-                  {live ? (
-                    <select value={form.people} onChange={(e) => setForm({ ...form, people: e.target.value })} className={field}>
+                  <label htmlFor="rsvp-people" className={`block ${label}`}>Numărul de persoane</label>
+                  {(
+                    <select id="rsvp-people" name="people" value={form.people} onChange={(e) => setForm({ ...form, people: e.target.value })} className={field}>
                       {[1, 2, 3, 4, 5, 6].map((n) => (
                         <option key={n} value={n} className="bg-noir">{n}</option>
                       ))}
                     </select>
-                  ) : (
-                    <div className={field}>Alege număr persoane ⌄</div>
                   )}
                 </div>
               )}
               {data.askMenu !== false && (
                 <div>
-                  <div className={label}>Tip meniu</div>
-                  {live ? (
-                    <select value={form.menu} onChange={(e) => setForm({ ...form, menu: e.target.value })} className={field}>
+                  <label htmlFor="rsvp-menu" className={`block ${label}`}>Tip meniu</label>
+                  {(
+                    <select id="rsvp-menu" name="menu" value={form.menu} onChange={(e) => setForm({ ...form, menu: e.target.value })} className={field}>
                       <option value="standard" className="bg-noir">Standard</option>
                       <option value="vegetarian" className="bg-noir">Vegetarian</option>
                       <option value="vegan" className="bg-noir">Vegan</option>
                     </select>
-                  ) : (
-                    <div className={field}>Alege tip meniu ⌄</div>
                   )}
                 </div>
               )}
               <div>
-                <div className={label}>Vrei să ne transmiți ceva?</div>
-                {live ? (
-                  <textarea rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`${field} min-h-[110px] resize-none`} />
-                ) : (
-                  <div className="w-full rounded-md px-5 py-4 text-sm bg-transparent border border-white/30 min-h-[110px]" />
+                <label htmlFor="rsvp-message" className={`block ${label}`}>Vrei să ne transmiți ceva?</label>
+                {(
+                  <textarea id="rsvp-message" name="message" rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`${field} min-h-[110px] resize-none`} />
                 )}
               </div>
             </form>
@@ -928,7 +957,7 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
             <div className="mt-10 flex flex-wrap justify-center gap-4">
               <button
                 type="button"
-                disabled={!live || state === "sending"}
+                disabled={state === "sending"}
                 onClick={() => send(true)}
                 className="rounded-[4px] px-6 py-3 text-sm disabled:cursor-default disabled:opacity-90"
                 style={{ background: "#3f6b46", color: "#fafaf6" }}
@@ -937,7 +966,7 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
               </button>
               <button
                 type="button"
-                disabled={!live || state === "sending"}
+                disabled={state === "sending"}
                 onClick={() => send(false)}
                 className="rounded-[4px] border border-white/40 px-6 py-3 text-sm disabled:cursor-default"
               >
@@ -948,10 +977,10 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
         )}
 
         {data.rsvpDeadline && (
-          <p className="mt-8 text-[11px] uppercase tracking-[0.3em] opacity-70">Până la {data.rsvpDeadline}</p>
+          <p className="mt-8 text-[11px] uppercase tracking-[0.3em] opacity-70">Până pe {longDate(data.rsvpDeadline) || data.rsvpDeadline}</p>
         )}
         {!live && (
-          <p className="mt-4 text-[10px] uppercase tracking-[0.3em] opacity-50">Modul de previzualizare — doar vizualizare</p>
+          <p className="mt-4 text-[10px] uppercase tracking-[0.3em] opacity-50">Previzualizare — răspunsurile nu se trimit</p>
         )}
       </div>
     </section>

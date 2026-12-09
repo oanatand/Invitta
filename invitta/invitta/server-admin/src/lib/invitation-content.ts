@@ -1,3 +1,4 @@
+import { longDate, upcoming } from "@/lib/dates";
 import { IMG, MODEL_IMAGES } from "@/lib/assets";
 import { DEMOS, getDemo } from "@/lib/demos";
 
@@ -21,7 +22,7 @@ export type SectionKey =
 
 /** `bgImage` (optional) is this section's own background picture; unset = the design's background colour. */
 /** `bgColor` (optional) replaces the section's background colour; text colour follows automatically. */
-export type Section = { key: SectionKey; label: string; enabled: boolean; bgImage?: string; bgColor?: string; font?: string };
+export type Section = { key: SectionKey; label: string; enabled: boolean; bgImage?: string; /** Which part of the picture stays in view, e.g. "50% 30%". */ bgPos?: string; /** Darkening laid over the picture, 0-70 (%), so light text stays readable. */ bgDim?: number; bgColor?: string; font?: string };
 
 /** Midnight Garden: the evening timeline with illustrations, the dinner menu and a star field. */
 export const MIDNIGHT_SLUG = "midnight-garden";
@@ -41,8 +42,8 @@ const EXTRA_KEYS: SectionKey[] = ["menu", "details"];
 
 /**
  * The same sections, in the same order, for every design:
- *   1 couple's names · 2 date and countdown · [parents and godparents] · [quote] · [photos of you] ·
- *   3 event details (religious ceremony and party: day, date, address, map) · 4 RSVP · 5 thank you
+ *   1 couple's names · 2 date and countdown (with the parents) · 3 event details (civil and religious
+ *   ceremony, party: day, date, address, map) · [program] · [our story] · [quote] · [photos of us] · RSVP · thank you
  * Only the cover, the date, the religious ceremony, the party, the RSVP and the thank-you start switched
  * on; everything else (parents, quote, photos, program, civil ceremony, the extras) starts off and the
  * couple turns on what they want.
@@ -50,18 +51,18 @@ const EXTRA_KEYS: SectionKey[] = ["menu", "details"];
 /** The one name of each section, shown in the "Secțiuni" tab and as the title of its card in the other tabs. */
 export const SECTION_LABELS: Record<SectionKey, string> = {
   hero: "Prima pagină",
-  countdown: "Data și numărătoarea inversă",
+  countdown: "Nunta noastră și părinții",
   couple: "Despre sărbătoriți",
   parents: "Părinții și nașii",
   quote: "Citat",
-  gallery: "Poze cu voi",
+  gallery: "Poze cu noi",
   civil: "Cununia civilă",
   religious: "Cununia religioasă",
   party: "Petrecerea",
   schedule: "Programul evenimentului",
   menu: "Meniul",
   details: "Dress code și cazare",
-  story: "Povestea voastră",
+  story: "Povestea noastră",
   rsvp: "Confirmare RSVP",
   thanks: "Mulțumire",
 };
@@ -69,9 +70,6 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
 const ALL_SECTIONS: Section[] = [
   { key: "hero", label: SECTION_LABELS.hero, enabled: true },
   { key: "countdown", label: SECTION_LABELS.countdown, enabled: true },
-  { key: "parents", label: SECTION_LABELS.parents, enabled: false },
-  { key: "quote", label: SECTION_LABELS.quote, enabled: false },
-  { key: "gallery", label: SECTION_LABELS.gallery, enabled: false },
   { key: "civil", label: SECTION_LABELS.civil, enabled: false },
   { key: "religious", label: SECTION_LABELS.religious, enabled: true },
   { key: "party", label: SECTION_LABELS.party, enabled: true },
@@ -79,6 +77,8 @@ const ALL_SECTIONS: Section[] = [
   { key: "menu", label: SECTION_LABELS.menu, enabled: false },
   { key: "details", label: SECTION_LABELS.details, enabled: false },
   { key: "story", label: SECTION_LABELS.story, enabled: false },
+  { key: "quote", label: SECTION_LABELS.quote, enabled: false },
+  { key: "gallery", label: SECTION_LABELS.gallery, enabled: false },
   { key: "rsvp", label: SECTION_LABELS.rsvp, enabled: true },
   { key: "thanks", label: SECTION_LABELS.thanks, enabled: true },
 ];
@@ -156,10 +156,12 @@ export type MenuCourse = { label: string; text: string; note: string };
 export type InvitationContent = {
   // hero
   heroImage: string;
+  /** Which part of the cover picture stays in view, e.g. "50% 30%" (default: centre). */
+  heroImagePos?: string;
+  /** Darkening over the cover picture, 0-70 (%). */
+  heroImageDim?: number;
   heroIntro: string;
   heroSmall: string;
-  /** Show the small line under the intro on the cover (it can be hidden without losing the text). */
-  heroSmallShow: boolean;
   brideFirst: string;
   brideLast: string;
   groomFirst: string;
@@ -186,6 +188,8 @@ export type InvitationContent = {
   time: string;
   dateLabel: string;
   // parents
+  /** Parents and godparents sit inside the "Nunta noastră" section; this switches them on. */
+  showParents?: boolean;
   parentsLabel: string;
   parentsNames: string;
   godparentsLabel: string;
@@ -259,7 +263,6 @@ export const DEFAULT_CONTENT: InvitationContent = {
   heroImage: IMG.hero,
   heroIntro: "Vă invităm la nunta noastră",
   heroSmall: "♡",
-  heroSmallShow: true,
   brideFirst: "Ioana",
   brideLast: "",
   groomFirst: "Andrei",
@@ -277,7 +280,7 @@ export const DEFAULT_CONTENT: InvitationContent = {
   headerReplacement: "Ioana & Andrei",
   date: "2027-06-12",
   time: "17:00",
-  dateLabel: "12 Iunie 2027",
+  dateLabel: "12 iunie 2027",
   parentsLabel: "Părinții noștri",
   parentsNames: "Maria și Cristi Popescu\nIoana și Mihai Ionescu",
   godparentsLabel: "Împreună cu nașii",
@@ -339,7 +342,7 @@ export const DEFAULT_CONTENT: InvitationContent = {
   askMenu: true,
   askPeople: true,
   sections: DEFAULT_SECTIONS,
-  sectionsVersion: 2,
+  sectionsVersion: 5,
 };
 
 /** Stored content may be partial (older invitations); always read it through this. */
@@ -378,6 +381,11 @@ export function withDefaults(
   // The ceremonies and the party only carry a time now (the wedding date is the one above): older
   // invitations saved "2026-05-09 17:00", keep just the "17:00".
   for (const k of ["civilDate", "religiousDate", "partyDate"] as const) merged[k] = timeOnly(merged[k]);
+  // Parents used to be a section of their own; now they are part of the date section. Keep what was switched on.
+  if ((content ?? {}).showParents === undefined) {
+    const old = (content?.sections as Section[] | undefined)?.find((x) => x.key === "parents");
+    merged.showParents = !!old?.enabled;
+  }
   // Keep the saved order/toggles, drop sections this model doesn't have, and slot in any it is missing.
   let sections = (merged.sections ?? base).filter((s) => base.some((b) => b.key === s.key));
   base.forEach((d, i) => {
@@ -394,7 +402,22 @@ export function withDefaults(
       return has && x.enabled && !has(merged) ? { ...x, enabled: false } : x;
     });
   }
-  return { ...merged, sections: thanksLast(sections) };
+  sections = sections.map((x) => ({ ...x, label: SECTION_LABELS[x.key] ?? x.label }));
+  // Version 5: the quote and the photos come right under "Povestea noastră". Applied once to older invitations.
+  if ((raw.sectionsVersion ?? 0) < 5) {
+    const tail = ["quote", "gallery"].map((k) => sections.find((x) => x.key === k)).filter(Boolean) as Section[];
+    sections = sections.filter((x) => x.key !== "gallery" && x.key !== "quote");
+    const at = sections.findIndex((x) => x.key === "story") + 1;
+    sections.splice(at > 0 ? at : sections.length, 0, ...tail);
+    merged.sectionsVersion = 5;
+  }
+  // Version 4: RSVP second to last, the thank-you last. Applied once to older invitations; free to change afterwards.
+  if ((raw.sectionsVersion ?? 0) < 4) {
+    const end = ["rsvp", "thanks"].map((k) => sections.find((x) => x.key === k)).filter(Boolean) as Section[];
+    sections = [...sections.filter((x) => x.key !== "rsvp" && x.key !== "thanks"), ...end];
+    merged.sectionsVersion = 5;
+  }
+  return { ...merged, sections };
 }
 
 /** Content a brand-new invitation starts from for the given model. */
@@ -442,15 +465,6 @@ export function isStockHeroImage(src: string | undefined): boolean {
 }
 
 /** The demo invitation shown in the collection for each of the newer models. */
-/** A demo wedding is always shown ahead of today, so the countdown on the cover is running. */
-function upcoming(iso: string): { date: string; time: string } {
-  const d = new Date(iso);
-  const floor = Date.now() + 120 * 86400000; // at least four months away
-  while (d.getTime() < floor) d.setFullYear(d.getFullYear() + 1);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
-}
-
 /**
  * Every demo is the real invitation in the real structure (names, date and countdown, parents, civil
  * ceremony, religious ceremony, party, RSVP, thank you), so a visitor sees exactly what they would get.
@@ -468,6 +482,8 @@ function demoContent(slug: string): InvitationContent {
       headerReplacement: `${couple.bride} & ${couple.groom}`,
       date,
       time,
+      // The demo's own date (not the starting content's), the same everywhere on the page.
+      dateLabel: longDate(date),
       civilVenue: "Primăria Sectorului 1",
       civilAddress: "Str. Ion Câmpineanu 9",
       civilCity: "București",
@@ -483,7 +499,7 @@ function demoContent(slug: string): InvitationContent {
       storyTitle: couple.storyTitle,
       storyText: couple.story,
       sections: sectionsFor(slug).map((x) => (x.key === "civil" ? { ...x, enabled: true } : x)),
-      sectionsVersion: 2,
+      sectionsVersion: 5,
     },
     slug,
   );

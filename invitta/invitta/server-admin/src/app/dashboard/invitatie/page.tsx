@@ -33,6 +33,7 @@ import {
 import { Illustration } from "@/components/InvitationArt";
 import { MapLink, PlaceSearch } from "@/components/PlaceSearch";
 import { SHARP_WIDTH, prepareImage } from "@/lib/image";
+import { modelName } from "@/lib/collection";
 import { useInvitation } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
@@ -45,11 +46,10 @@ export default function Builder() {
   const slug = session?.invitation?.slug ?? "";
   const { data: invitation } = useInvitation(invitationId);
 
-  const [tab, setTab] = useState<"info" | "people" | "places" | "program" | "details" | "custom" | "sections">("info");
+  const [tab, setTab] = useState<"info" | "places" | "program" | "details" | "custom" | "sections">("info");
   const model = session?.invitation?.modelSlug;
   const [data, setData] = useState<Data>(DEFAULT_CONTENT);
   const [hydrated, setHydrated] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   // Arrived here straight from a successful payment (?plata=ok): say so once, then clean the URL.
@@ -61,6 +61,7 @@ export default function Builder() {
     }
   }, []);
   const dirty = useRef(false);
+  const [unsaved, setUnsaved] = useState(false);
   const latest = useRef(data);
   useEffect(() => {
     latest.current = data;
@@ -87,7 +88,10 @@ export default function Builder() {
     dirty.current = false;
     const p = saveMutation
       .mutateAsync(latest.current)
-      .then(() => setSaveError(""))
+      .then(() => {
+        setSaveError("");
+        if (!dirty.current) setUnsaved(false);
+      })
       .catch((e: unknown) => {
         dirty.current = true;
         setSaveError(
@@ -104,10 +108,10 @@ export default function Builder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invitationId]);
 
-  // Autosave 800ms after the last edit, and once more when leaving the page.
+  // Autosave 2s after the last edit (the "Salvează" button does it right away), and once more when leaving the page.
   useEffect(() => {
     if (!hydrated || !dirty.current) return;
-    const t = setTimeout(persist, 800);
+    const t = setTimeout(() => void persist(), 2000);
     return () => clearTimeout(t);
   }, [data, hydrated, persist]);
   useEffect(
@@ -121,6 +125,7 @@ export default function Builder() {
 
   const set = <K extends keyof Data>(k: K, v: Data[K]) => {
     dirty.current = true;
+    setUnsaved(true);
     setData((d) => ({ ...d, [k]: v }));
   };
 
@@ -133,12 +138,6 @@ export default function Builder() {
       if (w) w.location.href = "/invitatie/preview";
       else window.location.href = "/invitatie/preview";
     });
-  };
-
-  const save = async () => {
-    await persist();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
   };
 
   if (!hydrated) {
@@ -162,8 +161,12 @@ export default function Builder() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.35em] text-muted-foreground">Editor</p>
-          <h1 className="mt-2 font-serif text-4xl">Invitația voastră</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Personalizați fiecare detaliu. Modificările sunt salvate automat.</p>
+          <h1 className="mt-2 font-serif text-4xl">
+            {[data.brideFirst, data.groomFirst].map((s) => s.trim()).filter(Boolean).join(" & ") || "Invitația voastră"}
+          </h1>
+          {modelName(model) && (
+            <p className="mt-1 text-xs uppercase tracking-[0.25em] text-muted-foreground">Invitația · {modelName(model)}</p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button
@@ -184,8 +187,12 @@ export default function Builder() {
             <span>Previzualizare</span>
             <span className="text-champagne">↗</span>
           </a>
-          <Button onClick={save} className="h-auto rounded-[4px] px-6 py-3 shadow-none hover:opacity-90">
-            {saved ? "✓ Salvat" : saveMutation.isPending ? "Se salvează…" : "Salvează"}
+          <Button
+            onClick={() => void persist()}
+            disabled={saveMutation.isPending || (!unsaved && !saveError)}
+            className="h-auto rounded-full px-6 py-3"
+          >
+            {saveMutation.isPending ? "Se salvează…" : "Salvează"}
           </Button>
         </div>
       </div>
@@ -195,7 +202,6 @@ export default function Builder() {
         <TabsList className="h-auto w-fit flex-wrap justify-start gap-1 rounded-md bg-secondary/40 p-1">
           {[
             { id: "info", label: "Informații generale" },
-            { id: "people", label: "Sărbătoriți" },
             { id: "places", label: "Detalii locații" },
             { id: "program", label: model === MIDNIGHT_SLUG ? "Program și meniu" : "Program" },
             ...(model === BURGUNDY_SLUG ? [{ id: "details", label: "Detalii eveniment" }] : []),
@@ -213,10 +219,9 @@ export default function Builder() {
         </TabsList>
       </Tabs>
 
-      <SectionsCtx.Provider value={{ sections: data.sections, onChange: (x) => set("sections", x), heroImage: data.heroImage, onHeroImage: (v) => set("heroImage", v) }}>
+      <SectionsCtx.Provider value={{ sections: data.sections, onChange: (x) => set("sections", x), heroImage: data.heroImage, onHeroImage: (v) => set("heroImage", v), heroPos: data.heroImagePos, onHeroPos: (p) => set("heroImagePos", p), heroDim: data.heroImageDim, onHeroDim: (d) => set("heroImageDim", d) }}>
       <div className="space-y-8">
         {tab === "info" && <InfoTab data={data} set={set} />}
-        {tab === "people" && <PeopleTab data={data} set={set} />}
         {tab === "places" && <PlacesTab data={data} set={set} />}
         {tab === "program" && <ProgramTab data={data} set={set} model={model} />}
         {tab === "details" && <EventDetailsTab data={data} set={set} />}
@@ -313,7 +318,7 @@ function ShareDialog({ slug, paid, onClose }: { slug: string; paid: boolean; onC
 
 /* ============================ Tabs ============================ */
 
-type SectionsApi = { sections: Section[]; onChange: (s: Section[]) => void; heroImage: string; onHeroImage: (v: string) => void };
+type SectionsApi = { sections: Section[]; onChange: (s: Section[]) => void; heroImage: string; onHeroImage: (v: string) => void; heroPos?: string; onHeroPos: (p?: string) => void; heroDim?: number; onHeroDim: (d: number) => void };
 const SectionsCtx = createContext<SectionsApi | null>(null);
 
 /**
@@ -331,10 +336,20 @@ function SectionBackground({ keys }: { keys: string[] }) {
   const image = isCover ? api.heroImage : (mine.find((x) => x.bgImage)?.bgImage ?? "");
   const color = isCover ? "" : (mine.find((x) => x.bgColor)?.bgColor ?? "");
   const font = mine.find((x) => x.font)?.font ?? "";
+  const pos = isCover ? api.heroPos : mine.find((x) => x.bgImage)?.bgPos;
+  const dim = (isCover ? api.heroDim : mine.find((x) => x.bgImage)?.bgDim) ?? 0;
+  const setDim = (d: number) => (isCover ? api.onHeroDim(d) : patch({ bgDim: d || undefined }));
 
   const patch = (change: Partial<Section>) =>
     api.onChange(api.sections.map((x) => (keys.includes(x.key) ? { ...x, ...change } : x)));
-  const setImage = (v: string) => (isCover ? api.onHeroImage(v) : patch({ bgImage: v || undefined }));
+  // A new picture starts centred. One patch for both fields: two in a row would overwrite each other.
+  const setImage = (v: string) => {
+    if (isCover) {
+      api.onHeroImage(v);
+      api.onHeroPos(undefined);
+    } else patch({ bgImage: v || undefined, bgPos: undefined });
+  };
+  const setPos = (p?: string) => (isCover ? api.onHeroPos(p) : patch({ bgPos: p }));
 
   return (
     <div className="border-t border-border pt-5">
@@ -343,7 +358,7 @@ function SectionBackground({ keys }: { keys: string[] }) {
           <span
             aria-hidden="true"
             className="h-11 w-11 shrink-0 rounded-md border border-border bg-muted bg-cover bg-center"
-            style={{ backgroundImage: image ? `url("${image}")` : undefined, backgroundColor: color || undefined }}
+            style={{ backgroundImage: image ? `url("${image}")` : undefined, backgroundPosition: pos || undefined, backgroundColor: color || undefined }}
           />
           <div>
             <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{isCover ? "Imaginea primei pagini" : "Fundal secțiune"}</p>
@@ -381,7 +396,7 @@ function SectionBackground({ keys }: { keys: string[] }) {
       )}
       {open && (
         <div className="mt-4 space-y-4">
-          <ImagePicker value={image} onChange={setImage} />
+          <ImagePicker value={image} onChange={setImage} pos={pos} onPos={setPos} dim={dim} onDim={setDim} shape={isCover ? "cover" : "section"} bg={color} />
           {!isCover && (
             <div>
               <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Culoare de fundal</p>
@@ -467,7 +482,6 @@ function Field({
     <div>
       <Label htmlFor={id} className="text-[11px] font-normal uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
         {label}
-        {hint && <span className="opacity-50" title={hint}>ⓘ</span>}
       </Label>
       <div className="mt-2">{body}</div>
       {error && <p role="alert" className="mt-1.5 text-xs text-destructive">{error}</p>}
@@ -505,8 +519,8 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
   return (
     <>
       <Card section={["hero"]} title="Prima pagină" hint="Imaginea de fundal și textele din antet">
-        <Field label="Imagine de fundal pentru prima pagina">
-          <ImagePicker value={data.heroImage} onChange={(v) => set("heroImage", v)} />
+        <Field label="Imagine de fundal pentru prima pagină">
+          <ImagePicker value={data.heroImage} onChange={(v) => { set("heroImage", v); set("heroImagePos", undefined); }} pos={data.heroImagePos} onPos={(p) => set("heroImagePos", p)} dim={data.heroImageDim ?? 0} onDim={(d) => set("heroImageDim", d)} />
         </Field>
 
         <Row>
@@ -524,10 +538,9 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
         </Field>
 
         <Field label="Text mic din antet">
-          <Input className={input} value={data.heroSmall} disabled={data.heroSmallShow === false}
+          <Input className={input} value={data.heroSmall}
             onChange={(e) => set("heroSmall", e.target.value)} />
         </Field>
-        <Toggle label="Afișează textul mic în antet" value={data.heroSmallShow !== false} onChange={(v) => set("heroSmallShow", v)} />
 
         <Field label="Font pentru numele din antet">
           {(id) => (
@@ -625,7 +638,7 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
         </Row>
       </Card>
 
-      <Card section={["countdown"]} title="Data și numărătoarea inversă" hint="Data nunții și textele din contor">
+      <Card section={["countdown"]} title="Nunta noastră și părinții" hint="Data nunții, numărătoarea inversă, părinții și nașii">
         <Row>
           <Field label="Data nunții" error={weddingDateError(data.date)}>
             <Input type="date" className={input} value={data.date} min={todayIso()} max={MAX_DATE} aria-invalid={!!weddingDateError(data.date)}
@@ -640,34 +653,27 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
           <Input className={input} value={data.dateLabel}
             onChange={(e) => set("dateLabel", e.target.value)} />
         </Field>
+        <Toggle label="Arată părinții și nașii" value={!!data.showParents} onChange={(v) => set("showParents", v)} />
+        {data.showParents && (
+          <>
+            <Field label="Etichetă părinți">
+              <Input className={input} value={data.parentsLabel} onChange={(e) => set("parentsLabel", e.target.value)} />
+            </Field>
+            <Field label="Numele părinților">
+              <Textarea rows={3} className={input} placeholder="Ex: Maria și Cristi Popescu"
+                value={data.parentsNames} onChange={(e) => set("parentsNames", e.target.value)} />
+            </Field>
+            <Field label="Etichetă nași">
+              <Input className={input} value={data.godparentsLabel} onChange={(e) => set("godparentsLabel", e.target.value)} />
+            </Field>
+            <Field label="Numele nașilor">
+              <Textarea rows={3} className={input} placeholder="Ex: Andreea și Vlad Marin"
+                value={data.godparentsNames} onChange={(e) => set("godparentsNames", e.target.value)} />
+            </Field>
+          </>
+        )}
       </Card>
 
-    </>
-  );
-}
-
-/* -------------- People tab -------------- */
-
-function PeopleTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
-  return (
-    <>
-      <Card section={["parents"]} title="Părinții și nașii">
-        <Field label="Etichetă părinți" hint="Cum sunt prezentați părinții">
-          <Input className={input} value={data.parentsLabel} onChange={(e) => set("parentsLabel", e.target.value)} />
-        </Field>
-        <Field label="Numele părinților">
-          <Textarea rows={3} className={input} placeholder="Ex: Maria și Cristi Popescu"
-            value={data.parentsNames} onChange={(e) => set("parentsNames", e.target.value)} />
-        </Field>
-        <Field label="Etichetă nași">
-          <Input className={input} value={data.godparentsLabel}
-            onChange={(e) => set("godparentsLabel", e.target.value)} />
-        </Field>
-        <Field label="Numele nașilor">
-          <Textarea rows={3} className={input} placeholder="Ex: Andreea și Vlad Marin"
-            value={data.godparentsNames} onChange={(e) => set("godparentsNames", e.target.value)} />
-        </Field>
-      </Card>
     </>
   );
 }
@@ -677,7 +683,7 @@ function PeopleTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
 function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
   return (
     <>
-      <Card title="Aspectul secțiunii „Detaliile evenimentului”" hint="Alege cum se arată cununia civilă, cununia religioasă și petrecerea în invitație.">
+      <Card section={["civil", "religious", "party"]} title="Aspectul secțiunii „Detaliile evenimentului”" hint="Alege cum se arată cununia civilă, cununia religioasă și petrecerea în invitație.">
         <DetailsLayoutPicker value={data.detailsLayout} onChange={(v) => set("detailsLayout", v)} />
         {data.detailsLayout === "timeline" && (
           <div className="space-y-5 border-t border-border pt-5">
@@ -690,7 +696,7 @@ function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
         )}
       </Card>
 
-      <Card section={["civil"]} title="Cununia civilă" hint="Lasă necompletată dacă nu o vrei în invitație.">
+      <Card title="Cununia civilă" hint="Lasă necompletată dacă nu o vrei în invitație.">
         <Field label="Denumire local">
           <PlaceSearch
             value={data.civilVenue}
@@ -715,7 +721,7 @@ function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
         </Field>
       </Card>
 
-      <Card section={["religious"]} title="Cununia religioasă" hint="Lasă necompletată dacă nu o vrei în invitație.">
+      <Card title="Cununia religioasă" hint="Lasă necompletată dacă nu o vrei în invitație.">
         <Field label="Locație cununie religioasă">
           <PlaceSearch
             value={data.religiousVenue}
@@ -742,7 +748,7 @@ function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
         </Field>
       </Card>
 
-      <Card section={["party"]} title="Petrecerea">
+      <Card title="Petrecerea">
         <Field label="Denumire local">
           <PlaceSearch
             value={data.partyVenue}
@@ -969,7 +975,7 @@ function EventDetailsTab({ data, set }: { data: Data; set: <K extends keyof Data
 function CustomTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
   return (
     <>
-      <Card section={["story"]} title="Povestea voastră">
+      <Card section={["story"]} title="Povestea noastră">
         <Field label="Titlu">
           <Input className={input} value={data.storyTitle} onChange={(e) => set("storyTitle", e.target.value)} />
         </Field>
@@ -979,26 +985,7 @@ function CustomTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
         </Field>
       </Card>
 
-      <Card section={["thanks"]} title="Mulțumire">
-        <Field label="Titlu">
-          <Input className={input} value={data.thanksTitle} onChange={(e) => set("thanksTitle", e.target.value)} />
-        </Field>
-        <Field label="Mesaj">
-          <Textarea rows={3} className={input} value={data.thanksText}
-            onChange={(e) => set("thanksText", e.target.value)} />
-        </Field>
-      </Card>
-
-      <Card section={["rsvp"]} title="Confirmare RSVP">
-        <Field label="Termen limită confirmare" error={deadlineError(data.rsvpDeadline, data.date)}>
-          <Input type="date" className={input} value={data.rsvpDeadline} min={todayIso()} max={realDate(data.date) ? data.date : MAX_DATE} aria-invalid={!!deadlineError(data.rsvpDeadline, data.date)}
-            onChange={(e) => set("rsvpDeadline", e.target.value)} />
-        </Field>
-        <Toggle label="Întreabă numărul de persoane" value={data.askPeople} onChange={(v) => set("askPeople", v)} />
-        <Toggle label="Întreabă preferințele de meniu" value={data.askMenu} onChange={(v) => set("askMenu", v)} />
-      </Card>
-
-      <Card section={["quote"]} title="Citat" hint="Se pornește din tab-ul Secțiuni (Citat). Apare între părinți și detaliile evenimentului.">
+      <Card section={["quote"]} title="Citat" hint="Se pornește din tab-ul Secțiuni (Citat). Apare sub „Povestea noastră”, înainte de pozele cu noi.">
         <Field label="Textul citatului">
           <Textarea rows={3} className={input} value={data.quoteText} onChange={(e) => set("quoteText", e.target.value)} />
         </Field>
@@ -1007,7 +994,7 @@ function CustomTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
         </Field>
       </Card>
 
-      <Card section={["gallery"]} title="Poze cu voi" hint="Se pornește singură când adaugi poze și o poți ascunde din tab-ul Secțiuni.">
+      <Card section={["gallery"]} title="Poze cu noi" hint="Se pornește singură când adaugi poze și o poți ascunde din tab-ul Secțiuni.">
         <PhotosPicker
           photos={data.galleryPhotos}
           onChange={(v) => {
@@ -1019,13 +1006,32 @@ function CustomTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
           }}
         />
       </Card>
+
+      <Card section={["rsvp"]} title="Confirmare RSVP">
+        <Field label="Termen limită confirmare" error={deadlineError(data.rsvpDeadline, data.date)}>
+          <Input type="date" className={input} value={data.rsvpDeadline} min={todayIso()} max={realDate(data.date) ? data.date : MAX_DATE} aria-invalid={!!deadlineError(data.rsvpDeadline, data.date)}
+            onChange={(e) => set("rsvpDeadline", e.target.value)} />
+        </Field>
+        <Toggle label="Întreabă numărul de persoane" value={data.askPeople} onChange={(v) => set("askPeople", v)} />
+        <Toggle label="Întreabă preferințele de meniu" value={data.askMenu} onChange={(v) => set("askMenu", v)} />
+      </Card>
+
+      <Card section={["thanks"]} title="Mulțumire">
+        <Field label="Titlu">
+          <Input className={input} value={data.thanksTitle} onChange={(e) => set("thanksTitle", e.target.value)} />
+        </Field>
+        <Field label="Mesaj">
+          <Textarea rows={3} className={input} value={data.thanksText}
+            onChange={(e) => set("thanksText", e.target.value)} />
+        </Field>
+      </Card>
     </>
   );
 }
 
 const MAX_PHOTOS = 12;
 
-/** Photos of the couple for the "Poze cu voi" section: several at once, each prepared like any upload. */
+/** Photos of the couple for the "Poze cu noi" section: several at once, each prepared like any upload. */
 function PhotosPicker({ photos, onChange }: { photos: string[]; onChange: (v: string[]) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -1315,7 +1321,7 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
 
 /* -------------- Image picker -------------- */
 
-function ImagePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function ImagePicker({ value, onChange, pos, onPos, shape = "cover", bg, dim = 0, onDim }: { value: string; onChange: (v: string) => void; pos?: string; onPos?: (p?: string) => void; shape?: "cover" | "section"; bg?: string; dim?: number; onDim?: (d: number) => void }) {
   const [tab, setTab] = useState<"gallery" | null>(null); // closed until the couple asks for it
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -1336,21 +1342,85 @@ function ImagePicker({ value, onChange }: { value: string; onChange: (v: string)
       setBusy(false);
     }
   };
+  // Which part of the picture stays in view ("x% y%", default the centre); click or drag on the preview.
+  const dragging = useRef(false);
+  const [fx = 50, fy = 50] = (pos ?? "").split(" ").map((v) => parseFloat(v)).filter((n) => Number.isFinite(n));
+  const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+  const commit = (x: number, y: number) => onPos?.(`${clamp(x)}% ${clamp(y)}%`);
+  const moveTo = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    commit(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100);
+  };
   // Only uploads: the pictures that come with the designs are not the couple's to fix.
   const soft = isUpload && dims !== null && Math.max(dims.w, dims.h) < SHARP_WIDTH;
 
   return (
     <div className="rounded-md border border-dashed border-border bg-secondary/20 p-4">
-      <div className="relative mx-auto aspect-[16/9] w-full max-w-lg overflow-hidden rounded-xl bg-noir">
+      <div
+        style={{ backgroundColor: bg || undefined }}
+        className={`relative mx-auto ${shape === "section" ? "aspect-[21/9]" : "aspect-[16/9]"} w-full max-w-2xl overflow-hidden rounded-xl bg-noir ${value && onPos ? "cursor-crosshair touch-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground" : ""}`}
+        {...(value && onPos
+          ? {
+              role: "slider",
+              tabIndex: 0,
+              "aria-label": "Partea din poză care se vede",
+              "aria-valuetext": `${Math.round(fx)}% din lățime, ${Math.round(fy)}% din înălțime`,
+              onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                dragging.current = true;
+                moveTo(e);
+              },
+              onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => dragging.current && moveTo(e),
+              onPointerUp: () => (dragging.current = false),
+              onKeyDown: (e: React.KeyboardEvent) => {
+                const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
+                if (!d) return;
+                e.preventDefault();
+                commit(fx + d[0], fy + d[1]);
+              },
+            }
+          : {})}
+      >
         {value ? (
-          <img
-            src={value} alt="" className="h-full w-full object-cover"
-            onLoad={(e) => setDims({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          />
+          <>
+            <img
+              src={value} alt="" draggable={false} className="h-full w-full select-none object-cover" style={{ objectPosition: `${fx}% ${fy}%` }}
+              onLoad={(e) => setDims({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            />
+            {dim > 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `rgba(0,0,0,${dim / 100})` }} />}
+            {onPos && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.5)]"
+                style={{ left: `${fx}%`, top: `${fy}%` }}
+              />
+            )}
+          </>
         ) : (
           <div className="h-full w-full grid place-items-center text-ivory/40 text-sm">Fără imagine</div>
         )}
       </div>
+      {value && onDim && (
+        <div className="mt-4">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+            <span>Întunecare poză</span>
+            <span>{dim}%</span>
+          </div>
+          <Slider className="mt-3" min={0} max={70} step={5} value={[dim]} onValueChange={([v]) => onDim(v)} aria-label="Întunecare poză" />
+          <p className="mt-2 text-xs text-muted-foreground">Mărește dacă textul alb se citește greu pe poză.</p>
+        </div>
+      )}
+      {value && shape === "section" && <p className="mt-2 text-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Așa se vede în secțiune</p>}
+      {value && onPos && (
+        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <p>Apasă sau trage pe poză ca să alegi partea care se vede.</p>
+          {pos && (
+            <button type="button" onClick={() => onPos(undefined)} className="shrink-0 uppercase tracking-[0.15em] underline underline-offset-4 hover:text-foreground">
+              Centrează
+            </button>
+          )}
+        </div>
+      )}
 
       {busy && <p className="mt-3 text-xs text-muted-foreground" role="status">Se pregătește poza…</p>}
       {notice && <p className="mt-3 text-xs text-muted-foreground" role="status">{notice}</p>}
@@ -1456,7 +1526,6 @@ function SectionsTab({ sections, onChange }: { sections: Section[]; onChange: (s
     const next = [...sections];
     const j = idx + dir;
     if (j < 0 || j >= next.length) return;
-    if (next[idx].key === "thanks" || next[j].key === "thanks") return; // "Mulțumire" stays last
     [next[idx], next[j]] = [next[j], next[idx]];
     onChange(next);
   };
@@ -1466,19 +1535,18 @@ function SectionsTab({ sections, onChange }: { sections: Section[]; onChange: (s
     onChange(next);
   };
 
-  // Drag and drop: grab a row by its handle and drop it where it should go. "Mulțumire" stays last.
+  // Drag and drop: grab a row by its handle and drop it where it should go.
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
   const dragRef = useRef<string | null>(null); // the drop handlers read this, so they never see a stale value
   const reorder = (from: string, to: string) => {
-    if (from === to || from === "thanks") return;
+    if (from === to) return;
     const fromIdx = sections.findIndex((x) => x.key === from);
     const toIdx = sections.findIndex((x) => x.key === to);
     if (fromIdx < 0 || toIdx < 0) return;
     const next = sections.filter((x) => x.key !== from);
     let at = next.findIndex((x) => x.key === to);
     if (fromIdx < toIdx) at += 1; // dragged downwards: land after the row it was dropped on
-    if (to === "thanks") at = next.findIndex((x) => x.key === "thanks"); // never below the thank-you
     next.splice(at, 0, sections[fromIdx]);
     onChange(next);
   };
@@ -1500,7 +1568,7 @@ function SectionsTab({ sections, onChange }: { sections: Section[]; onChange: (s
           >
           <div
             className={`flex items-center gap-3 ${overKey === s.key && dragKey && dragKey !== s.key ? "rounded-md ring-2 ring-champagne ring-offset-4 ring-offset-ivory" : ""}`}
-            draggable={s.key !== "thanks"}
+            draggable
             onDragStart={(e) => {
               if ((e.target as HTMLElement).closest("button, input, label")) return e.preventDefault();
               dragRef.current = s.key;
@@ -1522,8 +1590,8 @@ function SectionsTab({ sections, onChange }: { sections: Section[]; onChange: (s
             onDragEnd={endDrag}
           >
             <span
-              className={`select-none ${s.key === "thanks" ? "text-muted-foreground/30" : "cursor-grab text-muted-foreground active:cursor-grabbing"}`}
-              title={s.key === "thanks" ? "Mulțumirea rămâne mereu ultima" : "Trage pentru a muta secțiunea"}
+              className="select-none cursor-grab text-muted-foreground active:cursor-grabbing"
+              title="Trage pentru a muta secțiunea"
               aria-hidden="true"
             >
               ⋮⋮
@@ -1536,7 +1604,7 @@ function SectionsTab({ sections, onChange }: { sections: Section[]; onChange: (s
                 variant="outline"
                 size="icon"
                 onClick={() => move(i, -1)}
-                disabled={i === 0 || s.key === "thanks"}
+                disabled={i === 0}
                 className="h-8 w-8 rounded-full bg-transparent shadow-none"
                 title="Sus"
               >↑</Button>
@@ -1544,7 +1612,7 @@ function SectionsTab({ sections, onChange }: { sections: Section[]; onChange: (s
                 variant="outline"
                 size="icon"
                 onClick={() => move(i, 1)}
-                disabled={i === sections.length - 1 || s.key === "thanks" || sections[i + 1]?.key === "thanks"}
+                disabled={i === sections.length - 1}
                 className="h-8 w-8 rounded-full bg-transparent shadow-none"
                 title="Jos"
               >↓</Button>

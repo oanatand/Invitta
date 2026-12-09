@@ -2,13 +2,60 @@
 
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import type { Report, ReportKpiKey } from "@/lib/api";
+import type { Report, ReportFilters, ReportKpiKey } from "@/lib/api";
+import { plural } from "@/lib/plural";
 import { BarList } from "./BarList";
 import { GuestTable } from "./GuestTable";
-import { BAR, BAR_TRACK } from "./palette";
+import { BAR, BAR_TRACK, STATUS_LABEL } from "./palette";
 import { StatusDonut } from "./StatusDonut";
 
-const KPI_ORDER: ReportKpiKey[] = ["totalGuests", "invitationsSent", "responses", "yes", "attendees"];
+// The main figure (people confirmed) comes first, the same on Home and here.
+const KPI_ORDER: ReportKpiKey[] = ["attendees", "totalGuests", "responses", "yes", "invitationsSent"];
+const KPI_LABEL: Record<ReportKpiKey, string> = {
+  attendees: "Persoane confirmate",
+  totalGuests: "Invitații (persoane sau grupuri)",
+  responses: "Răspunsuri primite",
+  yes: "Invitații confirmate",
+  invitationsSent: "Invitații trimise",
+};
+const KPI_HELP: Record<ReportKpiKey, string> = {
+  attendees: "Numărul de persoane care vin, inclusiv însoțitorii. Acesta e numărul pentru sală și catering.",
+  totalGuests: "Toate rândurile din listă, indiferent de răspuns. Un rând poate fi o persoană sau un grup.",
+  responses: "Invitațiile care au răspuns, cu „Vine” sau „Nu vine”.",
+  yes: "Invitațiile (persoane sau grupuri) cu răspunsul „Vine”.",
+  invitationsSent: "Linkul invitației se trimite în afara aplicației (de exemplu pe WhatsApp), deci nu putem număra câte invitații ați trimis.",
+};
+
+const MENU_LABEL: Record<string, string> = { standard: "Standard", vegetarian: "Vegetarian", vegan: "Vegan", fara_meniu: "Fără meniu" };
+
+/** Plain-words list of the filters that are on, for the bar above the figures. */
+function describeFilters(f: ReportFilters): string[] {
+  const out: string[] = [];
+  if (f.q?.trim()) out.push(`Căutare: „${f.q.trim()}”`);
+  if (f.guests?.length) out.push(f.guests.length === 1 ? "1 invitat ales" : `${f.guests.length} invitați aleși`);
+  f.status?.forEach((k) => out.push(STATUS_LABEL[k]));
+  f.menu?.forEach((m) => out.push(MENU_LABEL[m] ?? m));
+  if (f.mentions) out.push("Cu mențiuni speciale");
+  if (f.plusOne) out.push("Vine cu +1");
+  return out;
+}
+
+function FilterNotice({ filters, shown, total, onReset }: { filters: ReportFilters; shown: number; total: number; onReset?: () => void }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-foreground/40 bg-card px-4 py-3 text-sm">
+      <p>
+        <span className="text-muted-foreground">Afișezi doar: </span>
+        <span className="font-medium">{describeFilters(filters).join(" · ") || "o selecție"}</span>
+        <span className="ml-2 text-muted-foreground tabular-nums">({shown} din {plural(total, "invitat", "invitați")})</span>
+      </p>
+      {onReset && (
+        <Button type="button" variant="outline" size="sm" onClick={onReset} className="h-auto rounded-[4px] px-4 py-2 shadow-none">
+          Vezi toate
+        </Button>
+      )}
+    </div>
+  );
+}
 
 /** Small-caps label; `font-sans font-normal` override the global serif style on h1–h4. */
 const SECTION_TITLE = "mb-5 font-sans text-xs font-normal uppercase leading-normal tracking-[0.2em] text-muted-foreground";
@@ -22,22 +69,35 @@ function Section({ title, children, className = "" }: { title: string; children:
   );
 }
 
-function KpiCards({ report }: { report: Report }) {
-  const labels = Object.fromEntries(report.funnel.map((f) => [f.key, f.label])) as Record<ReportKpiKey, string>;
+function KpiCards({ report, filtered, totalAll }: { report: Report; filtered: boolean; totalAll: number }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-      {KPI_ORDER.map((key) => {
-        const accent = key === "attendees";
-        return (
-          <div key={key} className={`rounded-md border border-border p-5 ${accent ? "bg-noir text-ivory" : "bg-card"}`}>
-            <p className={`text-xs uppercase tracking-[0.15em] ${accent ? "text-ivory/70" : "text-muted-foreground"}`}>
-              {labels[key]}
-            </p>
-            <p className="mt-3 font-serif text-4xl">{report.kpis[key]}</p>
-          </div>
-        );
-      })}
-    </div>
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {KPI_ORDER.map((key) => {
+          const accent = key === "attendees";
+          const unavailable = key === "invitationsSent";
+          return (
+            <div
+              key={key}
+              className={`flex flex-col rounded-md border p-5 ${filtered ? "border-dashed border-foreground/50" : "border-border"} ${accent ? "bg-noir text-ivory" : "bg-card"}`}
+            >
+              <div className={`flex items-start justify-between gap-2 text-xs uppercase tracking-[0.15em] ${accent ? "text-ivory/70" : "text-muted-foreground"}`}>
+                <p>
+                  {KPI_LABEL[key]}
+                  {filtered && <span className="mt-1 block normal-case tracking-normal">din selecție</span>}
+                </p>
+              </div>
+              <p className="mt-auto pt-3 font-serif text-4xl">
+                {unavailable ? "—" : report.kpis[key]}
+                {filtered && key === "totalGuests" && <span className="ml-2 font-sans text-sm text-muted-foreground">din {totalAll}</span>}
+              </p>
+              {accent && <p className="mt-1 text-xs text-ivory/70">inclusiv însoțitorii</p>}
+              {unavailable && <p className="mt-1 text-xs text-muted-foreground">indisponibil</p>}
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -73,16 +133,26 @@ function ResponseRate({ rate }: { rate: Report["responseRate"] }) {
 export function ReportView({
   report,
   filtered = false,
+  filters = {},
+  totalAll = 0,
   onResetFilters,
+  unpaid = false,
 }: {
   report: Report;
+  /** The invitation is not paid yet, so the link (and the answers) are not open. */
+  unpaid?: boolean;
   filtered?: boolean;
+  filters?: ReportFilters;
+  /** All guests of the event, before any filter. */
+  totalAll?: number;
   onResetFilters?: () => void;
 }) {
+
   if (report.kpis.totalGuests === 0 && filtered) {
     return (
       <div className="space-y-6">
-        <KpiCards report={report} />
+        <FilterNotice filters={filters} shown={report.kpis.totalGuests} total={totalAll} onReset={onResetFilters} />
+        <KpiCards report={report} filtered={filtered} totalAll={totalAll} />
         <div role="status" className="rounded-md border border-dashed border-border bg-card p-10 text-center">
           <p className="font-serif text-2xl">Niciun rezultat</p>
           <p className="mt-2 text-sm text-muted-foreground">Niciun invitat nu îndeplinește toate filtrele active.</p>
@@ -98,20 +168,26 @@ export function ReportView({
   if (report.kpis.totalGuests === 0) {
     return (
       <div className="rounded-md border border-dashed border-border bg-card p-10 text-center">
-        <p className="font-serif text-2xl">Niciun invitat încă</p>
+        <p className="font-serif text-2xl">Niciun răspuns încă</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Raportul se completează pe măsură ce adaugi invitați sau primești răspunsuri.
+          {unpaid
+            ? "Confirmările apar aici după ce activezi invitația și trimiți linkul."
+            : "Confirmările apar aici pe măsură ce invitații răspund la linkul invitației."}
         </p>
+        {unpaid && (
+          <Button asChild className="mt-6 rounded-[4px]">
+            <a href="/dashboard/plata">Activează invitația</a>
+          </Button>
+        )}
       </div>
     );
   }
 
-  const funnel = report.funnel.map((f) => ({
-    key: f.key,
-    label: f.label,
-    value: f.value,
-    note: f.key === "attendees" ? "inclusiv însoțitorii" : undefined,
-  }));
+  // Counted in invitations only (not people), every bar relative to the total. "Sent" is left out: the
+  // link goes out of the app, so we cannot count it. The number of people is shown under the funnel.
+  const funnel = report.funnel
+    .filter((f) => f.key !== "attendees" && f.key !== "invitationsSent")
+    .map((f) => ({ key: f.key, label: KPI_LABEL[f.key], value: f.value }));
   const menus = report.menus.map((m) => ({
     key: m.menu,
     label: m.label,
@@ -121,10 +197,15 @@ export function ReportView({
 
   return (
     <div className="space-y-6">
-      <KpiCards report={report} />
+      {filtered && <FilterNotice filters={filters} shown={report.kpis.totalGuests} total={totalAll} onReset={onResetFilters} />}
+      <KpiCards report={report} filtered={filtered} totalAll={totalAll} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title="Pâlnia confirmărilor">
-          <BarList items={funnel} label="Pâlnia confirmărilor" />
+          <BarList items={funnel} label="Pâlnia confirmărilor" maxValue={report.kpis.totalGuests} />
+          <p className="mt-5 text-sm">
+            = <span className="font-medium tabular-nums">{plural(report.kpis.attendees, "persoană", "persoane")}</span> confirmate{" "}
+            <span className="text-xs text-muted-foreground">(inclusiv însoțitorii)</span>
+          </p>
         </Section>
         <Section title="Status RSVP">
           <StatusDonut status={report.status} total={report.kpis.totalGuests} />

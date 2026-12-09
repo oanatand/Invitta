@@ -7,19 +7,22 @@ import type { ReportStatusKey } from "@/lib/api";
  * text and chrome only. Aqua is below 3:1 contrast: every segment therefore also has a visible label.
  */
 export const SERIES = {
-  blue: "#2a78d6",
-  orange: "#eb6834",
-  aqua: "#1baf7a",
+  dark: "#3b3a33",
+  warm: "#c4683f",
+  grey: "#a8a39b",
 } as const;
 
 /** Single-series bars (funnel, menus) and the response-rate meter. */
-export const BAR = SERIES.blue;
+export const BAR = SERIES.dark;
 /** Meter track: a lighter step of the same blue ramp. */
-export const BAR_TRACK = "#cde2fb";
+export const BAR_TRACK = "#e6e1d8";
 
 /** Color follows the status, never its rank — the same in the donut, legend and table. */
 export const STATUS_COLOR: Record<ReportStatusKey, string> = {
-  da: SERIES.blue,
-  nu: SERIES.orange,
-  fara_raspuns: SERIES.aqua,
+  da: SERIES.dark,
+  nu: SERIES.warm,
+  fara_raspuns: SERIES.grey,
 };
+
+/** One set of words for a guest's status, the same in filters, table and chart. */
+export const STATUS_LABEL: Record<ReportStatusKey, string> = { da: "Vine", nu: "Nu vine", fara_raspuns: "Fără răspuns" };

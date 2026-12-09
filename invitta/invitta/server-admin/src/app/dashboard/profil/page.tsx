@@ -87,15 +87,15 @@ export default function Profile() {
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="name" className={label}>Nume</Label>
-            <Input id="name" required className="h-11" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Input id="name" autoComplete="name" required className="h-11" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="email" className={label}>Email</Label>
-            <Input id="email" type="email" required className="h-11" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            <Input id="email" type="email" autoComplete="email" required className="h-11" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="phone" className={label}>Telefon</Label>
-            <Input id="phone" className="h-11" placeholder="07xx xxx xxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Input id="phone" type="tel" autoComplete="tel" inputMode="tel" className="h-11" placeholder="07xx xxx xxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
         </div>
         {update.error && (

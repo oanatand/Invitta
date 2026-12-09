@@ -73,10 +73,10 @@
   /* Luxury wedding palette */
   --ivory: #F8F6F2;
   --cream: #EFEAE3;
-  --taupe: #A99B8B;
+  --taupe: #8a7660;
   --stone: #77716B;
   --beige: #EFEAE3;
-  --champagne: #A99B8B;
+  --champagne: #8a7660;
   --noir: #292724;
 
   --background: var(--ivory);
@@ -94,7 +94,7 @@
   --secondary-foreground: var(--noir);
 
   --muted: #EFEAE3;
-  --muted-foreground: #77716B;
+  --muted-foreground: #6c665f;
 
   --accent: var(--champagne);
   --accent-foreground: var(--noir);
@@ -130,6 +130,7 @@
   }
 
   html {
+    scrollbar-gutter: stable; /* the header does not shift between pages with and without a scrollbar */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
@@ -224,3 +225,25 @@
 
 /* A section with its own font (chosen in the editor): everything inside follows it. */
 .sec-font, .sec-font * { font-family: var(--sec-font) !important; }
+
+/* Keyboard focus: a clear 2px outline everywhere (WCAG 2.4.7 / 1.4.11). Dark outline on the light UI,
+   light on dark surfaces, and the text colour inside invitations (their sections vary from light to dark). */
+:focus-visible {
+  outline: 2px solid #29271f !important;
+  outline-offset: 2px !important;
+}
+.bg-noir :focus-visible,
+.bg-primary:focus-visible {
+  outline-color: #f7f3ea !important;
+}
+[data-invitation] :focus-visible {
+  outline-color: currentColor !important;
+}
+
+/* Native date/time pickers, checkboxes, sliders: use the brand taupe instead of the browser blue. */
+html,
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  accent-color: #8a7660;
+}

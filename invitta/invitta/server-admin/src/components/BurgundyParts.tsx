@@ -106,7 +106,7 @@ export function EnvelopeGate({ data }: { data: Data }) {
 
 /* ------------------------------ Lace frame ------------------------------ */
 
-function LaceFrame({ photo, alt }: { photo: string; alt: string }) {
+function LaceFrame({ photo, alt, pos }: { photo: string; alt: string; pos?: string }) {
   const uid = useId().replace(/:/g, "");
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[22rem]" style={{ color: CREAM }}>
@@ -131,7 +131,7 @@ function LaceFrame({ photo, alt }: { photo: string; alt: string }) {
         <rect x="37" y="37" width="226" height="226" fill="none" stroke="currentColor" strokeOpacity=".7" />
       </svg>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photo} alt={alt} className="absolute inset-[12.4%] h-[75.2%] w-[75.2%] object-cover" />
+      <img src={photo} alt={alt} className="absolute inset-[12.4%] h-[75.2%] w-[75.2%] object-cover" style={{ objectPosition: pos || undefined }} />
     </div>
   );
 }
@@ -140,8 +140,8 @@ function LaceFrame({ photo, alt }: { photo: string; alt: string }) {
 
 export function BurgundyHero({ data }: { data: Data }) {
   return (
-    <section className="flex min-h-screen flex-col items-center justify-center px-6 py-20 text-center" style={{ color: CREAM }}>
-      {data.heroImage && <LaceFrame photo={data.heroImage} alt="" />}
+    <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 py-12 text-center" style={{ color: CREAM }}>
+      {data.heroImage && <LaceFrame photo={data.heroImage} alt="" pos={data.heroImagePos} />}
 
       <h1
         className="mt-12 font-light uppercase leading-[1.1] tracking-[0.04em]"
@@ -151,7 +151,7 @@ export function BurgundyHero({ data }: { data: Data }) {
         <span className="block text-4xl">&amp;</span>
         <span className="block">{data.groomFirst}</span>
       </h1>
-      {data.heroSmallShow !== false && data.heroSmall && <p className="mt-6 opacity-80" style={{ fontSize: `${1.125 * Math.min(1.6, Math.max(0.6, (Number(data.headerFontSize) || 100) / 100))}rem` }}>{data.heroSmall}</p>}
+      {data.heroSmall && <p className="mt-6 opacity-80" style={{ fontSize: `${1.125 * Math.min(1.6, Math.max(0.6, (Number(data.headerFontSize) || 100) / 100))}rem` }}>{data.heroSmall}</p>}
     </section>
   );
 }
@@ -162,7 +162,7 @@ export function BurgundyCountdown({ data }: { data: Data }) {
   const valid = d && !isNaN(d.getTime());
   const place = [data.partyVenue, data.partyCity].filter(Boolean);
   return (
-    <section id="cand" className="flex flex-col items-center px-6 py-20 text-center" style={{ color: CREAM }}>
+    <section id="cand" className="flex flex-col items-center px-6 py-10 text-center" style={{ color: CREAM }}>
       {valid ? (
         <div className="flex flex-col items-center">
           <span className="text-[11px] uppercase tracking-[0.35em]">{MONTHS[d.getMonth()]}</span>
@@ -185,7 +185,7 @@ export function BurgundyCountdown({ data }: { data: Data }) {
         data.dateLabel && <p className="text-sm uppercase tracking-[0.35em]">{data.dateLabel}</p>
       )}
 
-      <HeroTimer data={{ ...data, __burgundy: true }} className="mt-12" />
+      <HeroTimer data={{ ...data, __burgundy: true }} className="mt-8" />
 
       {place.length > 0 && (
         <p className="mt-10 max-w-xs text-xs uppercase leading-relaxed tracking-[0.35em]">{place.join(" · ")}</p>
@@ -198,7 +198,7 @@ export function BurgundyCountdown({ data }: { data: Data }) {
 
 function Framed({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="px-5 py-12 sm:py-16" style={{ color: CREAM }}>
+    <section id={id} className="px-5 py-6 sm:py-8" style={{ color: CREAM }}>
       <div className="mx-auto max-w-md border px-8 py-14 text-center sm:px-12" style={{ borderColor: `${tint(50)}` }}>
         <h2 className="text-4xl font-light uppercase tracking-[0.06em] sm:text-5xl" style={{ fontFamily: DIDONE }}>
           {title}
@@ -230,7 +230,7 @@ export function BurgundySchedule({ data }: { data: Data }) {
 
 function Block({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="mt-14 first:mt-12">
+    <div className="mt-10 first:mt-8">
       <h3 className="mx-auto inline-block min-w-[13rem] border-b pb-2 text-2xl uppercase tracking-wide" style={{ fontFamily: DIDONE, borderColor: tint(53) }}>
         {label}
       </h3>
@@ -303,7 +303,7 @@ export function BurgundyDetails({ data }: { data: Data }) {
 export function BurgundyThanks({ data }: { data: Data }) {
   if (!data.thanksImage && !data.thanksTitle && !data.thanksText) return null;
   return (
-    <section className="px-5 py-12 sm:py-16 text-center" style={{ color: CREAM }}>
+    <section className="px-5 py-8 sm:py-10 text-center" style={{ color: CREAM }}>
       <div className="mx-auto max-w-md">
         {data.thanksImage && (
           // eslint-disable-next-line @next/next/no-img-element
