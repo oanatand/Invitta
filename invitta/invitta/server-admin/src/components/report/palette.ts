@@ -20,9 +20,9 @@ export const BAR_TRACK = "#e6e1d8";
 /** Color follows the status, never its rank — the same in the donut, legend and table. */
 export const STATUS_COLOR: Record<ReportStatusKey, string> = {
   da: SERIES.dark,
-  nu: SERIES.warm,
-  fara_raspuns: SERIES.grey,
+  nu: SERIES.grey,
+  fara_raspuns: SERIES.warm,
 };
 
 /** One set of words for a guest's status, the same in filters, table and chart. */
-export const STATUS_LABEL: Record<ReportStatusKey, string> = { da: "Vine", nu: "Nu vine", fara_raspuns: "Fără răspuns" };
+export const STATUS_LABEL: Record<ReportStatusKey, string> = { da: "Confirmat", nu: "Refuzat", fara_raspuns: "Fără răspuns" };

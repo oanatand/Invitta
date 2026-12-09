@@ -62,11 +62,6 @@ describe("AC9.3 filtru tip meniu", () => {
   it("Fără meniu = grupuri fără meniu ales", () => {
     expect(names({ menu: ["fara_meniu"] })).toEqual(["Familia Țurcanu", "Cristina Bălan", "Mihai Grigore", "Șerban Dinu"]);
   });
-  it("Fără meniu + Vine = exact bara „Fără meniu”", () => {
-    const r = computeReport(applyFilters(rows, { menu: ["fara_meniu"], status: ["da"] }));
-    const all = computeReport(rows);
-    expect(r.kpis.attendees).toBe(all.menus.find((m) => m.menu === "fara_meniu")!.portions);
-  });
 });
 
 describe("AC9.4 / AC9.5", () => {
@@ -114,7 +109,7 @@ describe("AC9.6 combinare cu ȘI", () => {
     const f: ReportFilters = { status: ["nu"], plusOne: true };
     expect(names(f)).toEqual([]);
     const r = computeReport(applyFilters(rows, f));
-    expect(r.kpis).toEqual({ totalGuests: 0, invitationsSent: 0, responses: 0, yes: 0, attendees: 0 });
+    expect(r.kpis).toEqual({ totalGuests: 0, invitationsSent: 0, responses: 0, pending: 0, yes: 0, attendees: 0 });
     expect(r.responseRate.percent).toBe(0);
   });
 });
@@ -122,10 +117,11 @@ describe("AC9.6 combinare cu ȘI", () => {
 describe("AC9.7 filtrele recalculează KPI, grafice și tabel", () => {
   it("toate secțiunile raportului folosesc rândurile filtrate", () => {
     const r = computeReport(applyFilters(rows, { status: ["da"], plusOne: true }));
-    expect(r.kpis).toEqual({ totalGuests: 2, invitationsSent: 2, responses: 2, yes: 2, attendees: 5 });
+    expect(r.kpis).toEqual({ totalGuests: 2, invitationsSent: 2, responses: 2, pending: 0, yes: 2, attendees: 5 });
     expect(r.funnel.map((s) => s.value)).toEqual([2, 2, 2, 2, 5]);
     expect(r.status.map((s) => s.count)).toEqual([2, 0, 0]);
-    expect(r.menus.map((m) => m.portions)).toEqual([0, 0, 2, 3]);
+    // Standard / Vegetarian / Vegan; the confirmed group without a menu counts as Standard.
+    expect(r.menus.map((m) => m.portions)).toEqual([3, 0, 2]);
     expect(r.rows.map((x) => x.name)).toEqual(["Radu Ștefănescu", "Familia Țurcanu"]);
   });
 });

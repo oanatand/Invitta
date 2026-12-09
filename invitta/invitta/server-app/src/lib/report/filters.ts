@@ -11,7 +11,7 @@ export type ReportFilters = {
   q?: string;
   /** Multi-select of guests (group ids). */
   guests?: string[];
-  /** Vine (da) / Nu vine (nu) / Fără răspuns. */
+  /** Confirmat (da) / Refuzat (nu) / Fără răspuns. */
   status?: StatusKey[];
   /** Menu chosen by the group; „fara_meniu” = no menu chosen. */
   menu?: MenuBar[];

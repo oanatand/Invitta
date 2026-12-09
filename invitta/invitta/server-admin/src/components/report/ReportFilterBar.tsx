@@ -9,15 +9,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { ReportFilters, ReportMenuBar, ReportStatusKey } from "@/lib/api";
 
 const STATUS_OPTIONS: { value: ReportStatusKey; label: string }[] = [
-  { value: "da", label: "Vine" },
-  { value: "nu", label: "Nu vine" },
+  { value: "da", label: "Confirmat" },
+  { value: "nu", label: "Refuzat" },
   { value: "fara_raspuns", label: "Fără răspuns" },
 ];
 const MENU_OPTIONS: { value: ReportMenuBar; label: string }[] = [
   { value: "standard", label: "Standard" },
   { value: "vegetarian", label: "Vegetarian" },
   { value: "vegan", label: "Vegan" },
-  { value: "fara_meniu", label: "Fără meniu" },
 ];
 
 const toggle = <T,>(list: T[] | undefined, value: T): T[] =>
@@ -120,7 +119,7 @@ function GuestPicker({
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 
-/** US-9: all filters in one panel above the report. Changing any of them refetches the report. */
+/** US-9: all filters in one panel, the guest list's toolbar. They narrow the list and the „Datele filtrate” export; the cards and charts above always show the whole event. */
 export function ReportFilterBar({
   filters,
   guests,
@@ -201,7 +200,7 @@ export function ReportFilterBar({
             Cu mențiuni speciale
           </Chip>
           <Chip active={!!filters.plusOne} onClick={() => set((p) => ({ plusOne: !p.plusOne }))}>
-            Vine cu +1
+            Cu însoțitori
           </Chip>
         </Group>
       </div>

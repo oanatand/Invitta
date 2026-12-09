@@ -63,7 +63,7 @@ describe("Definiții / KPI", () => {
   it("schimbarea Radu din „Fără răspuns” în „Da” cu soția", () => {
     const pending = computeKpis([row({ name: "Radu", status: "asteptare", people: 2 })]);
     const yes = computeKpis([row({ name: "Radu", status: "confirmat", people: 2 })]);
-    expect(pending).toMatchObject({ yes: 0, attendees: 0 });
+    expect(pending).toMatchObject({ yes: 0, attendees: 0, pending: 1 });
     expect(yes).toMatchObject({ yes: 1, attendees: 2 });
   });
 });
@@ -91,41 +91,41 @@ describe("computeReport", () => {
 
   it("pâlnia are etapele în ordine, iar ultima poate depăși penultima", () => {
     expect(r.funnel.map((f) => f.label)).toEqual([
-      "Total invitați",
+      "Invitații totale",
       "Invitații trimise",
       "Răspunsuri primite",
-      "Răspunsuri „Da”",
-      "Participanți reali",
+      "Invitații confirmate",
+      "Persoane confirmate",
     ]);
     expect(r.funnel.map((f) => f.value)).toEqual([6, 4, 4, 3, 7]);
   });
 
   it("donut: 3 segmente Da / Nu / Fără răspuns, suma = Total invitați", () => {
     expect(r.status.map((s) => [s.label, s.count, s.percent])).toEqual([
-      ["Da", 3, 50],
-      ["Nu", 1, 16.7],
+      ["Confirmat", 3, 50],
+      ["Refuzat", 1, 16.7],
       ["Fără răspuns", 2, 33.3],
     ]);
     expect(r.status.reduce((s, x) => s + x.count, 0)).toBe(r.kpis.totalGuests);
   });
 
-  it("meniuri: mereu 4 bare (inclusiv „Fără meniu”), porții = people, doar pentru Da", () => {
+  it("meniuri: mereu cele 3 tipuri de meniu (fără bara „Fără meniu”), porții = people, doar pentru Confirmat", () => {
     expect(r.menus).toEqual([
       { menu: "standard", label: "Standard", portions: 2 + 4 },
       { menu: "vegetarian", label: "Vegetarian", portions: 1 },
       { menu: "vegan", label: "Vegan", portions: 0 },
-      { menu: "fara_meniu", label: "Fără meniu", portions: 0 },
     ]);
   });
 
-  it("„Fără meniu” contorizează confirmații fără meniu cu people; suma barelor = Participanți reali", () => {
+  it("confirmații fără meniu ales se numără la Standard; suma barelor = Persoane confirmate", () => {
     const rows = [
       ...sample,
       row({ name: "Confirmat manual", status: "confirmat", people: 2, menu: null }),
       row({ name: "În așteptare fără meniu", status: "asteptare", people: 3, menu: null }),
     ];
     const rep = computeReport(rows);
-    expect(rep.menus.find((m) => m.menu === "fara_meniu")?.portions).toBe(2);
+    expect(rep.menus.map((m) => m.menu)).toEqual(["standard", "vegetarian", "vegan"]);
+    expect(rep.menus.find((m) => m.menu === "standard")?.portions).toBe(2 + 4 + 2);
     expect(rep.menus.reduce((s, m) => s + m.portions, 0)).toBe(rep.kpis.attendees);
     expect(rep.kpis.attendees).toBe(9);
     // also for the base sample and an empty list
@@ -150,19 +150,19 @@ describe("computeReport", () => {
   it("tabel: statusuri, meniuri și mențiuni speciale integrale", () => {
     const radu = r.rows.find((x) => x.name === "Radu")!;
     expect(radu).toMatchObject({
-      statusLabel: "Da",
+      statusLabel: "Confirmat",
       menuLabel: "Standard",
       mentions: "Soția e alergică la nuci",
     });
     expect(r.rows.find((x) => x.name === "Mihai")!.mentions).toBeNull();
-    expect(r.rows.find((x) => x.name === "Ioana")!).toMatchObject({ statusLabel: "Nu", menuLabel: null });
+    expect(r.rows.find((x) => x.name === "Ioana")!).toMatchObject({ statusLabel: "Refuzat", menuLabel: null });
   });
 
   it("listă goală: totul 0, fără erori", () => {
     const empty = computeReport([]);
-    expect(empty.kpis).toEqual({ totalGuests: 0, invitationsSent: 0, responses: 0, yes: 0, attendees: 0 });
+    expect(empty.kpis).toEqual({ totalGuests: 0, invitationsSent: 0, responses: 0, pending: 0, yes: 0, attendees: 0 });
     expect(empty.status.every((s) => s.count === 0 && s.percent === 0)).toBe(true);
-    expect(empty.menus).toHaveLength(4);
+    expect(empty.menus).toHaveLength(3);
     expect(empty.rows).toEqual([]);
   });
 });

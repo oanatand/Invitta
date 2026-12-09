@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { guestGroups, invitations } from "@/db/schema";
 import { GET as getReport } from "@/app/api/invitations/[id]/report/route";
 import { GET as getExport } from "@/app/api/invitations/[id]/report/export/route";
-import type { Report } from "@/lib/report/compute";
+import { KPI_LABEL, SHOWN_KPIS, type Report } from "@/lib/report/compute";
 import {
   contentDisposition,
   describeFilters,
@@ -103,13 +103,14 @@ async function reportJson(id: string, query = ""): Promise<Report> {
 const pageCount = (pdf: Buffer) => (pdf.toString("latin1").match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
 
 describe("US-11: Excel", () => {
-  it("2 foi „Invitați” și „Sumar”, coloanele tabelului și regulile pentru „—”", async () => {
+  it("2 foi, „Sumar” prima, apoi „Invitați”; coloanele tabelului și regulile pentru „—”", async () => {
     await signInAs(owner.userId);
     const res = await exportOf(owner.invitationId, "format=xlsx&scope=all");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("spreadsheetml");
     const wb = await readXlsx(res);
-    expect(wb.worksheets.map((w) => w.name)).toEqual([GUESTS_SHEET, SUMMARY_SHEET]);
+    // The file opens on the summary.
+    expect(wb.worksheets.map((w) => w.name)).toEqual([SUMMARY_SHEET, GUESTS_SHEET]);
     expect(GUESTS_SHEET).toBe("Invitați");
 
     const rows = values(wb.getWorksheet(GUESTS_SHEET)!);
@@ -117,39 +118,41 @@ describe("US-11: Excel", () => {
     expect(rows[0]).toEqual([...GUEST_COLUMNS]);
     const byName = Object.fromEntries(rows.slice(1).map((r) => [r[0], r]));
     expect(rows).toHaveLength(1 + 6);
-    expect(byName["Maria Popescu"]).toEqual(["Maria Popescu", "Da", "Standard", 1, "—"]);
+    expect(byName["Maria Popescu"]).toEqual(["Maria Popescu", "Confirmat", "Standard", 1, "—"]);
     // Mentions in full, with the line break; diacritics kept as Unicode text.
     expect(byName["Radu Ștefănescu"]).toEqual([
       "Radu Ștefănescu",
-      "Da",
+      "Confirmat",
       "Vegetarian",
       2,
       "Soția e alergică la nuci.\nVenim după ceremonie.",
     ]);
-    expect(byName["Familia Țurcanu"]).toEqual(["Familia Țurcanu", "Da", "—", 4, "—"]);
-    expect(byName["Șerban Dinu"]).toEqual(["Șerban Dinu", "Nu", "—", "—", "Ne pare rău!"]);
+    expect(byName["Familia Țurcanu"]).toEqual(["Familia Țurcanu", "Confirmat", "—", 4, "—"]);
+    expect(byName["Șerban Dinu"]).toEqual(["Șerban Dinu", "Refuzat", "—", "—", "Ne pare rău!"]);
     expect(byName["Cristina Bălan"]).toEqual(["Cristina Bălan", "Fără răspuns", "—", "—", "—"]);
     expect(byName["Ioana Vasile"]).toEqual(["Ioana Vasile", "Fără răspuns", "—", "—", "—"]);
   });
 
-  it("„Sumar”: 5 KPI, rata de răspuns, 4 meniuri (inclusiv 0), suma meniurilor = Participanți reali", async () => {
+  it("„Sumar”: 4 KPI ca în dashboard (fără Invitații trimise / rata de răspuns), 4 meniuri (inclusiv 0), suma meniurilor = Participanți reali", async () => {
     await signInAs(owner.userId);
     const wb = await readXlsx(await exportOf(owner.invitationId, "format=xlsx&scope=all"));
     const m = summaryMap(wb.getWorksheet(SUMMARY_SHEET)!);
     expect(m.get("Eveniment")).toBe("Ioana & Andrei · 12 iunie 2027");
     expect(m.get("Date exportate")).toBe("Toate datele");
     expect(m.has("Filtre aplicate")).toBe(false);
-    expect(m.get("Total invitați")).toBe(6);
-    expect(m.get("Invitații trimise")).toBe(4);
-    expect(m.get("Răspunsuri primite")).toBe(4);
-    expect(m.get("Răspunsuri „Da”")).toBe(3);
-    expect(m.get("Participanți reali")).toBe(7);
-    expect(m.get("Rata de răspuns")).toBe(1);
-    expect(m.get("Standard")).toBe(1);
+    expect(m.get("Invitații totale")).toBe(6);
+    expect(m.get("Invitații fără răspuns")).toBe(2);
+    expect(m.has("Răspunsuri primite")).toBe(false);
+    expect(m.get("Invitații confirmate")).toBe(3);
+    expect(m.get("Persoane confirmate")).toBe(7);
+    expect(m.has("Invitații trimise")).toBe(false);
+    expect(m.has("Rata de răspuns")).toBe(false);
+    // Familia Țurcanu is confirmed without a chosen menu: counted as Standard (1 + 4).
+    expect(m.get("Standard")).toBe(5);
     expect(m.get("Vegetarian")).toBe(2);
     expect(m.get("Vegan")).toBe(0);
-    expect(m.get("Fără meniu")).toBe(4);
-    expect(m.get("Total porții (= Participanți reali)")).toBe(7);
+    expect(m.has("Fără meniu")).toBe(false);
+    expect(m.get("Total porții (= Persoane confirmate)")).toBe(7);
   });
 
   it("numele fișierului conține evenimentul și data exportului, cu diacritice", async () => {
@@ -174,19 +177,19 @@ describe("US-10: date filtrate vs. toate datele", () => {
 
     const names = values(wb.getWorksheet(GUESTS_SHEET)!).slice(1).map((r) => r[0]);
     expect(names).toEqual(dashboard.rows.map((r) => r.name));
-    expect(names).toEqual(["Maria Popescu", "Familia Țurcanu"]);
+    // Newest entry first, as in the dashboard list.
+    expect(names).toEqual(["Familia Țurcanu", "Maria Popescu"]);
 
     const sum = wb.getWorksheet(SUMMARY_SHEET)!;
     const m = summaryMap(sum);
-    for (const f of dashboard.funnel) expect(m.get(f.label)).toBe(f.value);
+    for (const key of SHOWN_KPIS) expect(m.get(KPI_LABEL[key])).toBe(dashboard.kpis[key]);
     for (const menu of dashboard.menus) expect(m.get(menu.label)).toBe(menu.portions);
-    expect(m.get("Rata de răspuns")).toBe(dashboard.responseRate.percent / 100);
-    expect(m.get("Participanți reali")).toBe(5);
-    expect(m.get("Total porții (= Participanți reali)")).toBe(5);
+    expect(m.get("Persoane confirmate")).toBe(5);
+    expect(m.get("Total porții (= Persoane confirmate)")).toBe(5);
 
     expect(m.get("Date exportate")).toBe("Datele filtrate");
     const lines = values(sum).filter((r) => r[0] === "Filtre aplicate" || (r[0] === "" && r[1]));
-    expect(lines.map((r) => r[1])).toEqual(["Participare: Vine", "Tip meniu: Standard, Fără meniu"]);
+    expect(lines.map((r) => r[1])).toEqual(["Participare: Confirmat", "Tip meniu: Standard, Fără meniu"]);
   });
 
   it("toate datele: ignoră filtrele trimise și dă aceleași cifre ca dashboardul nefiltrat", async () => {
@@ -195,7 +198,7 @@ describe("US-10: date filtrate vs. toate datele", () => {
     const wb = await readXlsx(await exportOf(owner.invitationId, `format=xlsx&scope=all&${filter}`));
     expect(values(wb.getWorksheet(GUESTS_SHEET)!)).toHaveLength(1 + dashboard.rows.length);
     const m = summaryMap(wb.getWorksheet(SUMMARY_SHEET)!);
-    for (const f of dashboard.funnel) expect(m.get(f.label)).toBe(f.value);
+    for (const key of SHOWN_KPIS) expect(m.get(KPI_LABEL[key])).toBe(dashboard.kpis[key]);
     expect(m.get("Date exportate")).toBe("Toate datele");
     expect(m.has("Filtre aplicate")).toBe(false);
   });
@@ -211,7 +214,7 @@ describe("US-10: date filtrate vs. toate datele", () => {
     const wb = await readXlsx(await exportOf(owner.invitationId, "format=xlsx&q=nimeni"));
     expect(values(wb.getWorksheet(GUESTS_SHEET)!)).toHaveLength(1);
     const m = summaryMap(wb.getWorksheet(SUMMARY_SHEET)!);
-    for (const label of ["Standard", "Vegetarian", "Vegan", "Fără meniu", "Total invitați", "Participanți reali"]) {
+    for (const label of ["Standard", "Vegetarian", "Vegan", "Invitații totale", "Invitații fără răspuns", "Persoane confirmate"]) {
       expect(m.get(label)).toBe(0);
     }
     expect(m.get("Filtre aplicate")).toBe("Nume conține: „nimeni”");
@@ -322,10 +325,10 @@ describe("export: utilitare", () => {
     ).toEqual([
       "Nume conține: „rad”",
       "Invitați aleși: Radu Ștefănescu",
-      "Participare: Vine, Fără răspuns",
+      "Participare: Confirmat, Fără răspuns",
       "Tip meniu: Vegan, Fără meniu",
       "Doar cu mențiuni speciale",
-      "Vine cu +1",
+      "Cu însoțitori",
     ]);
   });
 

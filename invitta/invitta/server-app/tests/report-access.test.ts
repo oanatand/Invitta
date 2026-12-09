@@ -98,7 +98,7 @@ describe("US-1: selectarea evenimentului", () => {
     await signInAs(owner.userId);
     const first = await (await callWithId(getReport, owner.invitationId)).json();
     expect(first.event).toEqual({ id: owner.invitationId, name: "Ioana & Andrei · 12 iunie 2027", totalGuests: 3 });
-    expect(first.report.kpis).toEqual({ totalGuests: 3, invitationsSent: 2, responses: 2, yes: 1, attendees: 2 });
+    expect(first.report.kpis).toEqual({ totalGuests: 3, invitationsSent: 2, responses: 2, pending: 1, yes: 1, attendees: 2 });
 
     const second = await (await callWithId(getReport, ownerSecond)).json();
     expect(second.event.name).toBe("Botez Matei");
@@ -112,7 +112,7 @@ describe("US-1: selectarea evenimentului", () => {
     expect(body.filtered).toBe(true);
     expect(body.filters).toEqual({ status: ["da"], plusOne: true });
     expect(body.event.totalGuests).toBe(3);
-    expect(body.report.kpis).toEqual({ totalGuests: 1, invitationsSent: 1, responses: 1, yes: 1, attendees: 2 });
+    expect(body.report.kpis).toEqual({ totalGuests: 1, invitationsSent: 1, responses: 1, pending: 0, yes: 1, attendees: 2 });
     expect(body.report.rows.map((r: { name: string }) => r.name)).toEqual(["Radu"]);
     expect(body.guests.map((g: { name: string }) => g.name)).toEqual(["Elena", "Ioana V.", "Radu"]);
   });

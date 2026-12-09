@@ -34,12 +34,12 @@ export type ExportData = {
   generatedAt: Date;
   /** True when filters were applied (scope „filtered” with at least one active filter). */
   filtered: boolean;
-  /** Human-readable active filters, e.g. „Participare: Vine, Fără răspuns”; empty when not filtered. */
+  /** Human-readable active filters, e.g. „Participare: Confirmat, Fără răspuns”; empty when not filtered. */
   filterLines: string[];
   report: Report;
 };
 
-const STATUS_FILTER_LABEL = { da: "Vine", nu: "Nu vine", fara_raspuns: "Fără răspuns" } as const;
+const STATUS_FILTER_LABEL = { da: "Confirmat", nu: "Refuzat", fara_raspuns: "Fără răspuns" } as const;
 
 /** The active filters as the organizer sees them in Raport (labels of the filter bar). */
 export function describeFilters(f: ReportFilters, allRows: readonly ReportRow[]): string[] {
@@ -53,7 +53,7 @@ export function describeFilters(f: ReportFilters, allRows: readonly ReportRow[])
   if (f.status?.length) lines.push(`Participare: ${f.status.map((s) => STATUS_FILTER_LABEL[s]).join(", ")}`);
   if (f.menu?.length) lines.push(`Tip meniu: ${f.menu.map((m) => MENU_BAR_LABEL[m]).join(", ")}`);
   if (f.mentions) lines.push("Doar cu mențiuni speciale");
-  if (f.plusOne) lines.push("Vine cu +1");
+  if (f.plusOne) lines.push("Cu însoțitori");
   return lines;
 }
 

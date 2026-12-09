@@ -49,7 +49,7 @@ export default function DashboardHome() {
   const dateLabel = typeof invitation?.content.dateLabel === "string" ? invitation.content.dateLabel : "";
   const tiles = [
     { label: "Persoane confirmate", note: "inclusiv însoțitorii", value: stats?.attendees ?? 0, accent: true },
-    { label: "Invitații (persoane sau grupuri)", value: stats?.totalGuests ?? 0 },
+    { label: "Invitații totale", value: stats?.totalGuests ?? 0 },
     { label: "Nu vin", value: stats?.no ?? 0 },
   ];
 

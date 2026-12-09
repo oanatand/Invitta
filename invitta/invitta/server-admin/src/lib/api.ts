@@ -70,7 +70,7 @@ export type Stats = {
   pending: number;
 };
 /* RSVP report — mirrors server-app src/lib/report/compute.ts */
-export type ReportKpiKey = "totalGuests" | "invitationsSent" | "responses" | "yes" | "attendees";
+export type ReportKpiKey = "totalGuests" | "invitationsSent" | "responses" | "pending" | "yes" | "attendees";
 export type ReportStatusKey = "da" | "nu" | "fara_raspuns";
 export type ReportMenuBar = MenuType | "fara_meniu";
 export type ReportRowView = {
@@ -81,13 +81,15 @@ export type ReportRowView = {
   menu: MenuType | null;
   menuLabel: string | null;
   attendees: number | null;
+  /** The stored head count, whatever the answer (for editing the entry). */
+  people: number;
   mentions: string | null;
 };
 export type Report = {
   kpis: Record<ReportKpiKey, number>;
   funnel: { key: ReportKpiKey; label: string; value: number }[];
   status: { key: ReportStatusKey; label: string; count: number; percent: number }[];
-  menus: { menu: ReportMenuBar; label: string; portions: number }[];
+  menus: { menu: MenuType; label: string; portions: number }[];
   responseRate: { percent: number; responses: number; sent: number };
   rows: ReportRowView[];
 };
