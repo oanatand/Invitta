@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { hashPassword, publicUser, startSession } from "@/lib/auth";
 import { ApiError, json, parseBody, route } from "@/lib/http";
+import { rejectPwned } from "@/lib/pwned";
 
 const Body = z.object({
   name: z.string().trim().min(1).max(120),
@@ -16,6 +17,7 @@ const Body = z.object({
 
 export const POST = route(async (req) => {
   const body = await parseBody(req, Body);
+  await rejectPwned(body.password);
   const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, body.email)).limit(1);
   if (existing) throw new ApiError(409, "Există deja un cont cu acest email.");
   const [user] = await db

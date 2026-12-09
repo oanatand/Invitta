@@ -29,13 +29,17 @@ export const MIDNIGHT_SLUG = "midnight-garden";
 /** Burgundy Seal: wax-seal envelope, framed cover photo, hairline timeline, dress code & hotel details. */
 export const BURGUNDY_SLUG = "burgundy-seal";
 
+/** Where the navigation links sit when the couple has not chosen: down the left side for these designs, in the top bar for the rest. */
+export const NAV_LEFT_DEFAULT = ["italian-romance", MIDNIGHT_SLUG];
+export const navOnLeft = (pos: string | undefined, modelSlug: string | undefined) =>
+  pos === "left" ? true : pos === "top" ? false : !!modelSlug && NAV_LEFT_DEFAULT.includes(modelSlug);
+
 /**
  * Optional extras a design offers on top of the standard sections (off by default, switch them on
  * in the editor): Midnight Garden has the evening timeline and the dinner menu, Burgundy Seal the
  * timeline and the dress-code/hotel page.
  */
 const MODEL_EXTRAS: Record<string, SectionKey[]> = {
-  [MIDNIGHT_SLUG]: ["menu"],
   [BURGUNDY_SLUG]: ["details"],
 };
 const EXTRA_KEYS: SectionKey[] = ["menu", "details"];
@@ -176,6 +180,8 @@ export type InvitationContent = {
   navTitleShow: boolean;
   /** Font for the header title/date and the menu links (a HEADER_FONTS id); empty = the design's own. */
   navFont: string;
+  /** "left" = links down the left side, "top" = in the header; unset = the design's own choice. */
+  navPosition?: "left" | "top";
   /** Small line under the header title; unset = the wedding date text. */
   navSub?: string;
   navStory: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -20,13 +20,13 @@ import {
   COLOR_ICON_OPTIONS,
   HEADER_FONTS,
   HEADER_FONT_SIZE,
+  navOnLeft,
   ICON_OPTIONS,
   SECTION_LABELS,
   MIDNIGHT_SLUG,
   withDefaults,
   type IconKey,
   type InvitationContent as Data,
-  type MenuCourse,
   type ScheduleItem,
   type Section,
 } from "@/lib/invitation-content";
@@ -34,13 +34,21 @@ import { Illustration } from "@/components/InvitationArt";
 import { MapLink, PlaceSearch } from "@/components/PlaceSearch";
 import { SHARP_WIDTH, prepareImage } from "@/lib/image";
 import { modelName } from "@/lib/collection";
-import { useInvitation } from "@/lib/queries";
+import { qk, useInvitation } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
 const input =
   "w-full rounded-xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-champagne transition-colors placeholder:text-muted-foreground/75";
 
+/**
+ * The newest content of each invitation this tab has edited. Leaving the editor (to pay, say) and coming
+ * back must never show an older copy: the query cache and the server may still hold the previous
+ * version while the last save is on its way, so the editor trusts this first.
+ */
+const lastKnown = new Map<string, Data>();
+
 export default function Builder() {
+  const qc = useQueryClient();
   const session = useSession();
   const invitationId = session?.invitation?.id;
   const slug = session?.invitation?.slug ?? "";
@@ -70,14 +78,20 @@ export default function Builder() {
   // Load the saved content once.
   useEffect(() => {
     if (invitation && !hydrated) {
-      setData(withDefaults(invitation.content, invitation.modelSlug));
+      setData(withDefaults(lastKnown.get(invitation.id) ?? invitation.content, invitation.modelSlug));
       setHydrated(true);
     }
   }, [invitation, hydrated]);
 
   const saveMutation = useMutation({
-    mutationFn: (content: Data) =>
-      api(`/invitations/${invitationId}`, { method: "PATCH", body: { content } }),
+    mutationFn: (content: Data) => {
+      lastKnown.set(invitationId ?? "", content);
+      return api(`/invitations/${invitationId}`, { method: "PATCH", body: { content } });
+    },
+    onSuccess: (_r, content) => {
+      // Keep the cached copy current, so coming back to the editor shows what was just saved.
+      qc.setQueryData(qk.invitation(invitationId), (old: { content?: unknown } | undefined) => (old ? { ...old, content } : old));
+    },
   });
 
   const inflight = useRef<Promise<unknown> | null>(null);
@@ -117,11 +131,22 @@ export default function Builder() {
   useEffect(
     () => () => {
       if (dirty.current && invitationId) {
+        lastKnown.set(invitationId, latest.current);
+        qc.setQueryData(qk.invitation(invitationId), (old: { content?: unknown } | undefined) => (old ? { ...old, content: latest.current } : old));
         api(`/invitations/${invitationId}`, { method: "PATCH", body: { content: latest.current } }).catch(() => {});
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [invitationId],
   );
+  // A reload or closing the tab with unsaved edits: ask first, instead of losing them silently.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
 
   const set = <K extends keyof Data>(k: K, v: Data[K]) => {
     dirty.current = true;
@@ -203,7 +228,7 @@ export default function Builder() {
           {[
             { id: "info", label: "Informații generale" },
             { id: "places", label: "Detalii locații" },
-            { id: "program", label: model === MIDNIGHT_SLUG ? "Program și meniu" : "Program" },
+            { id: "program", label: "Program" },
             ...(model === BURGUNDY_SLUG ? [{ id: "details", label: "Detalii eveniment" }] : []),
             { id: "custom", label: "Personalizare avansată" },
             { id: "sections", label: "Secțiuni" },
@@ -221,7 +246,7 @@ export default function Builder() {
 
       <SectionsCtx.Provider value={{ sections: data.sections, onChange: (x) => set("sections", x), heroImage: data.heroImage, onHeroImage: (v) => set("heroImage", v), heroPos: data.heroImagePos, onHeroPos: (p) => set("heroImagePos", p), heroDim: data.heroImageDim, onHeroDim: (d) => set("heroImageDim", d) }}>
       <div className="space-y-8">
-        {tab === "info" && <InfoTab data={data} set={set} />}
+        {tab === "info" && <InfoTab data={data} set={set} model={model} />}
         {tab === "places" && <PlacesTab data={data} set={set} />}
         {tab === "program" && <ProgramTab data={data} set={set} model={model} />}
         {tab === "details" && <EventDetailsTab data={data} set={set} />}
@@ -515,7 +540,7 @@ function Row({ children }: { children: React.ReactNode }) {
 
 /* -------------- Info tab (hero / countdown / general) -------------- */
 
-function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
+function InfoTab({ data, set, model }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void; model?: string }) {
   return (
     <>
       <Card section={["hero"]} title="Prima pagină" hint="Imaginea de fundal și textele din antet">
@@ -619,6 +644,21 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
           )}
         </Field>
         <p className="pt-2 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Linkuri de navigare</p>
+        {model !== BURGUNDY_SLUG && (
+          <Field label="Unde apar linkurile">
+            {(id) => (
+              <Select value={navOnLeft(data.navPosition, model) ? "left" : "top"} onValueChange={(v) => set("navPosition", v as "left" | "top")}>
+                <SelectTrigger id={id} className={`${input} h-auto shadow-none`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="top">Sus, în antet</SelectItem>
+                  <SelectItem value="left">În stânga, pe margine</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+        )}
         <Row>
           <Field label="Link către data nunții">
             <Input className={input} value={data.navWhen} onChange={(e) => set("navWhen", e.target.value)} />
@@ -649,10 +689,6 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
               onChange={(e) => set("time", e.target.value)} />
           </Field>
         </Row>
-        <Field label="Text înlocuire dată" hint="Cum apare data afișată">
-          <Input className={input} value={data.dateLabel}
-            onChange={(e) => set("dateLabel", e.target.value)} />
-        </Field>
         <Toggle label="Arată părinții și nașii" value={!!data.showParents} onChange={(v) => set("showParents", v)} />
         {data.showParents && (
           <>
@@ -683,7 +719,7 @@ function InfoTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, 
 function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K, v: Data[K]) => void }) {
   return (
     <>
-      <Card section={["civil", "religious", "party"]} title="Aspectul secțiunii „Detaliile evenimentului”" hint="Alege cum se arată cununia civilă, cununia religioasă și petrecerea în invitație.">
+      <Card title="Aspectul secțiunii „Detaliile evenimentului”" hint="Alege cum se arată cununia civilă, cununia religioasă și petrecerea în invitație.">
         <DetailsLayoutPicker value={data.detailsLayout} onChange={(v) => set("detailsLayout", v)} />
         {data.detailsLayout === "timeline" && (
           <div className="space-y-5 border-t border-border pt-5">
@@ -774,6 +810,10 @@ function PlacesTab({ data, set }: { data: Data; set: <K extends keyof Data>(k: K
           <Input type="time" className={input} value={data.partyDate} onChange={(e) => set("partyDate", e.target.value)} />
         </Field>
       </Card>
+
+      <div className="rounded-md border border-border bg-card px-6 py-5 [&>div]:border-t-0 [&>div]:pt-0">
+        <SectionBackground keys={["civil", "religious", "party"]} />
+      </div>
     </>
   );
 }
@@ -818,9 +858,6 @@ function ProgramTab({ data, set, model }: { data: Data; set: <K extends keyof Da
   };
   const sched = useListEditor<ScheduleItem>(data.schedule, (v) => { set("schedule", v); turnOn(); }, {
     time: "", title: "", desc: "", icon: "clock",
-  });
-  const menu = useListEditor<MenuCourse>(data.menuCourses, (v) => set("menuCourses", v), {
-    label: "", text: "", note: "",
   });
   return (
     <>
@@ -873,41 +910,6 @@ function ProgramTab({ data, set, model }: { data: Data; set: <K extends keyof Da
         </Button>
       </Card>
 
-      {illustrated && (
-      <Card section={["menu"]} title="Meniul" hint="Felurile de mâncare, afișate într-un cadru ornamental.">
-        <Row>
-          <Field label="Titlu">
-            <Input className={input} value={data.menuTitle} onChange={(e) => set("menuTitle", e.target.value)} />
-          </Field>
-          <Field label="Subtitlu" hint="Ex: locația și ora cinei">
-            <Input className={input} value={data.menuSubtitle} onChange={(e) => set("menuSubtitle", e.target.value)} />
-          </Field>
-        </Row>
-        <div className="space-y-3">
-          {data.menuCourses.map((c, i) => (
-            <div key={i} className="rounded-md border border-border bg-ivory p-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{i + 1}</span>
-                <RowControls i={i} n={data.menuCourses.length} move={menu.move} remove={menu.remove} />
-              </div>
-              <Field label="Denumire fel" hint="Ex: Pentru început, Fel principal">
-                <Input className={input} value={c.label} onChange={(e) => menu.patch(i, { label: e.target.value })} />
-              </Field>
-              <Field label="Preparat">
-                <Textarea rows={2} className={input} value={c.text} onChange={(e) => menu.patch(i, { text: e.target.value })} />
-              </Field>
-              <Field label="Mențiune" hint="Linia mică, cursivă. Ex: varianta vegetariană">
-                <Input className={input} value={c.note} onChange={(e) => menu.patch(i, { note: e.target.value })} />
-              </Field>
-            </div>
-          ))}
-        </div>
-        <Button type="button" variant="outline" onClick={menu.add}
-          className="h-auto w-full rounded-md border-dashed bg-secondary/30 p-4 font-normal text-muted-foreground shadow-none hover:border-champagne hover:bg-secondary/30 hover:text-foreground">
-          + Adaugă fel de mâncare
-        </Button>
-      </Card>
-      )}
     </>
   );
 }

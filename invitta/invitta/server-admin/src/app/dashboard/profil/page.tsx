@@ -3,7 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { isStrongPassword, PASSWORD_RULE_MESSAGE } from "@/lib/password";
+import { PasswordChecklist } from "@/components/PasswordChecklist";
+import { usePwned } from "@/lib/use-pwned";
+import { isStrongPassword, passwordMessage, PWNED_MESSAGE } from "@/lib/password";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +27,7 @@ export default function Profile() {
   const [saved, setSaved] = useState(false);
   const [pwMsg, setPwMsg] = useState("");
   const [pw, setPw] = useState({ cur: "", next: "", confirm: "" });
+  const pwned = usePwned(pw.next);
   const router = useRouter();
   const qc = useQueryClient();
   const [delOpen, setDelOpen] = useState(false);
@@ -66,7 +69,8 @@ export default function Profile() {
 
   const changePw = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isStrongPassword(pw.next)) return setPwMsg(PASSWORD_RULE_MESSAGE);
+    if (!isStrongPassword(pw.next)) return setPwMsg(passwordMessage(pw.next));
+    if (pwned) return setPwMsg(PWNED_MESSAGE);
     if (pw.next !== pw.confirm) return setPwMsg("Parolele nu coincid.");
     try {
       await api("/me/password", { body: { current: pw.cur, next: pw.next } });
@@ -115,7 +119,8 @@ export default function Profile() {
         <div className="grid gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="pw-next" className={label}>Parola nouă</Label>
-            <PasswordInput id="pw-next" autoComplete="new-password" required className="h-11" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+            <PasswordInput id="pw-next" autoComplete="new-password" required className="h-11" value={pw.next} onChange={(e) => { setPw({ ...pw, next: e.target.value }); setPwMsg(""); }} />
+            <PasswordChecklist value={pw.next} pwned={pwned} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="pw-confirm" className={label}>Confirmă parola</Label>

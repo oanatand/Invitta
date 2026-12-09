@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { hashPassword, userFromResetToken } from "@/lib/auth";
 import { ApiError, json, parseBody, route } from "@/lib/http";
+import { rejectPwned } from "@/lib/pwned";
 
 const Body = z
   .object({
@@ -16,6 +17,7 @@ const Body = z
 
 export const POST = route(async (req) => {
   const body = await parseBody(req, Body);
+  await rejectPwned(body.password);
   const user = await userFromResetToken(body.token);
   if (!user) throw new ApiError(400, "Linkul de resetare este invalid sau a expirat. Cere unul nou.");
   await db.update(users).set({ passwordHash: await hashPassword(body.password) }).where(eq(users.id, user.id));

@@ -7,7 +7,9 @@ import { useMutation } from "@tanstack/react-query";
 import { AuthShell } from "@/components/AuthShell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { isStrongPassword, PASSWORD_RULE_MESSAGE } from "@/lib/password";
+import { PasswordChecklist } from "@/components/PasswordChecklist";
+import { isStrongPassword } from "@/lib/password";
+import { usePwned } from "@/lib/use-pwned";
 import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,9 +29,10 @@ function ResetForm() {
     onSuccess: () => setTimeout(() => router.push("/login"), 2500),
   });
 
-  const shortShown = !isStrongPassword(pwd) && (pwd.length > 0 || touched);
+  const pwned = usePwned(pwd);
+  const shortShown = pwd.length > 0 && (!isStrongPassword(pwd) || pwned);
   const mismatch = confirm.length > 0 && pwd !== confirm;
-  const valid = isStrongPassword(pwd) && pwd === confirm;
+  const valid = isStrongPassword(pwd) && !pwned && pwd === confirm;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -77,7 +80,7 @@ function ResetForm() {
           aria-invalid={shortShown}
           className="h-11"
         />
-        <p className={`text-xs ${shortShown ? "text-destructive" : "text-muted-foreground"}`}>{PASSWORD_RULE_MESSAGE}</p>
+        <PasswordChecklist value={pwd} pwned={pwned} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="confirm" className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Repetă parola nouă</Label>

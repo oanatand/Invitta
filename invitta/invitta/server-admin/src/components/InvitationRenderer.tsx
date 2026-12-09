@@ -18,6 +18,7 @@ import {
   HEADER_FONT_SIZE,
   MIDNIGHT_SLUG,
   withDefaults,
+  navOnLeft,
   isColorIcon,
   type IconKey,
   type InvitationContent,
@@ -36,7 +37,6 @@ const headerScale = (d: Data) => {
   return Number.isFinite(n) && n > 0 ? Math.min(HEADER_FONT_SIZE.max, Math.max(HEADER_FONT_SIZE.min, n)) / 100 : 1;
 };
 
-const NAV_RIGHT = ["italian-romance", MIDNIGHT_SLUG];
 const SCRIPT_FONT = '"Italianno", "Great Vibes", cursive';
 const DIDONE = '"Playfair Display", "Bodoni Moda", serif';
 
@@ -88,8 +88,8 @@ export function InvitationRenderer({
     ...data0,
     __midnight: modelSlug === MIDNIGHT_SLUG,
     __burgundy: modelSlug === BURGUNDY_SLUG,
-    // Two designs carry the menu down the left side; the others keep it in the top bar.
-    __navRight: modelSlug !== undefined && NAV_RIGHT.includes(modelSlug),
+    // The couple chooses where the links go; unset, two designs carry them down the left side and the rest in the top bar.
+    __navRight: navOnLeft(data0.navPosition, modelSlug),
     // The two designs whose own cover is pale: their cover text is dark (an uploaded picture keeps light text).
     __lightHero: (modelSlug === "minimal-ivory" || modelSlug === "floral-beige") && data0.heroImage === MODEL_IMAGES[modelSlug],
   };
@@ -976,7 +976,7 @@ function RsvpSection({ data, slug }: { data: Data; slug?: string }) {
           </>
         )}
 
-        {data.rsvpDeadline && (
+        {data.rsvpDeadline && state !== "done-yes" && state !== "done-no" && (
           <p className="mt-8 text-[11px] uppercase tracking-[0.3em] opacity-70">Până pe {longDate(data.rsvpDeadline) || data.rsvpDeadline}</p>
         )}
         {!live && (

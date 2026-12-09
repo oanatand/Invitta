@@ -12,22 +12,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, type Invitation } from "@/lib/api";
 import { COLLECTION } from "@/lib/collection";
-import { isStrongPassword, PASSWORD_RULE_MESSAGE } from "@/lib/password";
+import { PasswordChecklist } from "@/components/PasswordChecklist";
+import { isStrongPassword } from "@/lib/password";
+import { usePwned } from "@/lib/use-pwned";
 import { ME_KEY, initialContent, useAuthActions, useRedirectIfSignedIn } from "@/lib/session";
 
 export default function Register() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", pwd: "" });
   const [accepted, setAccepted] = useState(false);
-  const [pwdTouched, setPwdTouched] = useState(false);
-  const pwdError = pwdTouched && !isStrongPassword(form.pwd);
+  const pwned = usePwned(form.pwd);
+  const pwdError = form.pwd.length > 0 && (!isStrongPassword(form.pwd) || pwned);
   const { register } = useAuthActions();
   useRedirectIfSignedIn("/modele");
   const qc = useQueryClient();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setPwdTouched(true);
-    if (!isStrongPassword(form.pwd)) return;
+    if (!isStrongPassword(form.pwd) || pwned) return;
     register.mutate(
       { name: form.name, email: form.email, password: form.pwd, acceptTerms: true },
       {
@@ -95,11 +96,10 @@ export default function Register() {
               required
               value={form.pwd}
               onChange={(e) => setForm({ ...form, pwd: e.target.value })}
-              onBlur={() => form.pwd && setPwdTouched(true)}
               aria-invalid={pwdError}
               className="h-11"
             />
-            <p role={pwdError ? "alert" : undefined} className={`text-xs ${pwdError ? "text-destructive" : "text-muted-foreground"}`}>{PASSWORD_RULE_MESSAGE}</p>
+            <PasswordChecklist value={form.pwd} pwned={pwned} />
           </div>
           <div className="flex items-start gap-3">
             <Checkbox id="terms" required checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" />
