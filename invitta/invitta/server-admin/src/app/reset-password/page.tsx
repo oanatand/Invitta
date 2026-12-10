@@ -80,7 +80,7 @@ function ResetForm() {
           aria-invalid={shortShown}
           className="h-11"
         />
-        <PasswordChecklist value={pwd} pwned={pwned} />
+        <PasswordChecklist value={pwd} pwned={pwned} attempted={touched} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="confirm" className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Repetă parola nouă</Label>

@@ -22,12 +22,14 @@ export default function Register() {
   const [form, setForm] = useState({ name: "", email: "", pwd: "" });
   const [accepted, setAccepted] = useState(false);
   const pwned = usePwned(form.pwd);
+  const [tried, setTried] = useState(false);
   const pwdError = form.pwd.length > 0 && (!isStrongPassword(form.pwd) || pwned);
   const { register } = useAuthActions();
   useRedirectIfSignedIn("/modele");
   const qc = useQueryClient();
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setTried(true);
     if (!isStrongPassword(form.pwd) || pwned) return;
     register.mutate(
       { name: form.name, email: form.email, password: form.pwd, acceptTerms: true },
@@ -99,7 +101,7 @@ export default function Register() {
               aria-invalid={pwdError}
               className="h-11"
             />
-            <PasswordChecklist value={form.pwd} pwned={pwned} />
+            <PasswordChecklist value={form.pwd} pwned={pwned} attempted={tried} />
           </div>
           <div className="flex items-start gap-3">
             <Checkbox id="terms" required checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" />
