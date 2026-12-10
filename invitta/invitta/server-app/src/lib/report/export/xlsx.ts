@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { FUNNEL_ORDER } from "../compute";
+import { KPI_LABEL, SHOWN_KPIS } from "../compute";
 import { formatGeneratedAt, SCOPE_LABEL, type ExportData } from "./prepare";
 
 export const GUESTS_SHEET = "Invitați";
@@ -20,7 +20,7 @@ function styleHeader(row: ExcelJS.Row) {
   });
 }
 
-/** The RSVP report as .xlsx: „Invitați” (the table) and „Sumar” (KPIs, response rate, menus). */
+/** The RSVP report as .xlsx: „Sumar” (the figures and the menus), then „Invitați” (the table). */
 export async function buildXlsx(data: ExportData): Promise<Buffer> {
   const { report } = data;
   const wb = new ExcelJS.Workbook();
@@ -28,8 +28,11 @@ export async function buildXlsx(data: ExportData): Promise<Buffer> {
   wb.created = data.generatedAt;
   wb.title = `Raport RSVP - ${data.eventName}`;
 
-  // ── Invitați ──────────────────────────────────────────────────────────────────────────────
+  // Sheet order = creation order: „Sumar” first, so the file opens on the figures, then „Invitați”.
+  const sum = wb.addWorksheet(SUMMARY_SHEET);
   const guests = wb.addWorksheet(GUESTS_SHEET, { views: [{ state: "frozen", ySplit: 1 }] });
+
+  // ── Invitați ──────────────────────────────────────────────────────────────────────────────
   guests.columns = [
     { header: GUEST_COLUMNS[0], key: "name", width: 30 },
     { header: GUEST_COLUMNS[1], key: "status", width: 16 },
@@ -54,8 +57,7 @@ export async function buildXlsx(data: ExportData): Promise<Buffer> {
   }
 
   // ── Sumar ─────────────────────────────────────────────────────────────────────────────────
-  const sum = wb.addWorksheet(SUMMARY_SHEET);
-  sum.columns = [{ width: 34 }, { width: 44 }, { width: 30 }];
+  sum.columns = [{ width: 34 }, { width: 44 }];
   sum.addRow(["Raport RSVP"]).font = { bold: true, size: 14 };
   sum.addRow(["Eveniment", data.eventName]);
   sum.addRow(["Generat la", formatGeneratedAt(data.generatedAt)]);
@@ -65,22 +67,13 @@ export async function buildXlsx(data: ExportData): Promise<Buffer> {
 
   sum.addRow([]);
   styleHeader(sum.addRow(["Indicator", "Valoare"]));
-  const labels = Object.fromEntries(report.funnel.map((f) => [f.key, f.label]));
-  for (const key of FUNNEL_ORDER) sum.addRow([labels[key], report.kpis[key]]);
-  const rate = report.responseRate;
-  const rateRow = sum.addRow([
-    "Rata de răspuns",
-    rate.percent / 100,
-    `${rate.responses} din ${rate.sent} ${rate.sent === 1 ? "invitație trimisă" : "invitații trimise"}`,
-  ]);
-  // As on the dashboard: „100%”, „66,7%” (one decimal only when there is one).
-  rateRow.getCell(2).numFmt = Number.isInteger(rate.percent) ? "0%" : "0.0%";
+  for (const key of SHOWN_KPIS) sum.addRow([KPI_LABEL[key], report.kpis[key]]);
 
   sum.addRow([]);
   styleHeader(sum.addRow(["Meniu", "Porții"]));
   for (const m of report.menus) sum.addRow([m.label, m.portions]);
   const total = report.menus.reduce((s, m) => s + m.portions, 0);
-  sum.addRow(["Total porții (= Participanți reali)", total]).font = BOLD;
+  sum.addRow(["Total porții (= Persoane confirmate)", total]).font = BOLD;
   sum.getColumn(2).alignment = { horizontal: "left" };
 
   return Buffer.from(await wb.xlsx.writeBuffer());

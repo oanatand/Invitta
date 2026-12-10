@@ -12,7 +12,7 @@ import {
   View,
 } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
-import { FUNNEL_ORDER, type Report, type StatusKey } from "../compute";
+import { KPI_LABEL, SHOWN_KPIS, type Report, type StatusKey } from "../compute";
 import { formatGeneratedAt, SCOPE_LABEL, type ExportData } from "./prepare";
 
 // Manrope, the dashboard's sans font (SIL OFL, static TTFs in assets/fonts). Covers ș ț ă î â and
@@ -30,10 +30,6 @@ Font.registerHyphenationCallback((word) => [word]);
 
 /** Same colors as the dashboard (server-admin components/report/palette.ts and the .dash-ui theme). */
 const C = {
-  blue: "#2a78d6",
-  orange: "#eb6834",
-  aqua: "#1baf7a",
-  track: "#cde2fb",
   noir: "#292724",
   ivory: "#F8F6F2",
   card: "#ffffff",
@@ -41,8 +37,10 @@ const C = {
   muted: "#554f48",
   border: "#c4b6a2",
 } as const;
-const STATUS_COLOR: Record<StatusKey, string> = { da: C.blue, nu: C.orange, fara_raspuns: C.aqua };
-const BAR = C.blue;
+/** Same colors as the dashboard's chart, legend and table (server-admin/src/components/report/palette.ts). */
+const STATUS_COLOR: Record<StatusKey, string> = { da: "#3b3a33", nu: "#a8a39b", fara_raspuns: "#c4683f" };
+/** Menu bars, as on the dashboard. */
+const BAR = "#3b3a33";
 
 const pct = (p: number) => `${p.toLocaleString("ro-RO")}%`;
 
@@ -150,7 +148,7 @@ function Donut({ status, total }: { status: Report["status"]; total: number }) {
         )}
         <View style={{ position: "absolute", top: 0, left: 0, width: size, height: size, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ fontSize: 14, fontWeight: 600 }}>{String(total)}</Text>
-          <Text style={{ fontSize: 7, color: C.muted }}>invitați</Text>
+          <Text style={{ fontSize: 7, color: C.muted }}>Invitații</Text>
         </View>
       </View>
       <View style={{ flex: 1 }}>
@@ -167,27 +165,6 @@ function Donut({ status, total }: { status: Report["status"]; total: number }) {
           </View>
         ))}
       </View>
-    </View>
-  );
-}
-
-function ResponseRate({ rate }: { rate: Report["responseRate"] }) {
-  return (
-    <View>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-        <Text style={{ fontSize: 22 }}>{pct(rate.percent)}</Text>
-        <Text style={{ color: C.muted }}>
-          {`${rate.responses} din ${rate.sent} ${rate.sent === 1 ? "invitație trimisă" : "invitații trimise"}`}
-        </Text>
-      </View>
-      <View style={{ height: 8, marginTop: 8, borderRadius: 4, backgroundColor: C.track }}>
-        {rate.percent > 0 ? (
-          <View style={{ height: 8, borderRadius: 4, width: `${Math.min(100, rate.percent)}%`, backgroundColor: BAR }} />
-        ) : null}
-      </View>
-      <Text style={s.note}>
-        Linkul invitației se trimite manual, așa că „Invitații trimise” sunt deocamdată egale cu răspunsurile primite.
-      </Text>
     </View>
   );
 }
@@ -215,18 +192,11 @@ function TableHeader() {
 
 function ReportPdf({ data }: { data: ExportData }) {
   const { report } = data;
-  const labels = Object.fromEntries(report.funnel.map((f) => [f.key, f.label]));
-  const funnel = report.funnel.map((f) => ({
-    key: f.key,
-    label: f.label,
-    value: f.value,
-    note: f.key === "attendees" ? "inclusiv însoțitorii" : undefined,
-  }));
   const menus = report.menus.map((m) => ({ key: m.menu, label: m.label, value: m.portions }));
 
   return (
     <Document title={`Raport RSVP - ${data.eventName}`} author="Invitta" creator="Invitta" producer="Invitta" language="ro">
-      {/* Page 1: header, KPI cards and the four charts. */}
+      {/* Page 1: header, KPI cards and the two charts — as on the dashboard. */}
       <Page size="A4" style={s.page}>
         <Text style={s.eyebrow}>Raport RSVP</Text>
         <Text style={s.title}>{data.eventName}</Text>
@@ -241,34 +211,27 @@ function ReportPdf({ data }: { data: ExportData }) {
         ) : null}
 
         <View style={s.kpis} wrap={false}>
-          {FUNNEL_ORDER.map((key) => {
+          {SHOWN_KPIS.map((key) => {
             const accent = key === "attendees";
             return (
               <View key={key} style={[s.kpi, accent ? { backgroundColor: C.noir, borderColor: C.noir } : {}]}>
-                <Text style={[s.kpiLabel, accent ? { color: C.ivory } : {}]}>{labels[key]}</Text>
+                <Text style={[s.kpiLabel, accent ? { color: C.ivory } : {}]}>{KPI_LABEL[key]}</Text>
                 <Text style={[s.kpiValue, accent ? { color: C.ivory } : {}]}>{String(report.kpis[key])}</Text>
+                {accent ? <Text style={{ fontSize: 7, color: C.ivory, opacity: 0.75, marginTop: 2 }}>inclusiv însoțitorii</Text> : null}
               </View>
             );
           })}
         </View>
 
         <View style={s.grid} wrap={false}>
-          <Box title="Pâlnia confirmărilor">
-            <Bars items={funnel} />
-          </Box>
           <Box title="Status RSVP">
             <Donut status={report.status} total={report.kpis.totalGuests} />
           </Box>
-        </View>
-        <View style={s.grid} wrap={false}>
           <Box title="Porții pe tip de meniu">
             <Bars items={menus} />
             <Text style={s.note}>
               Doar participanții confirmați. Meniul unui grup se aplică tuturor membrilor; excepțiile apar în mențiunile speciale.
             </Text>
-          </Box>
-          <Box title="Rata de răspuns">
-            <ResponseRate rate={report.responseRate} />
           </Box>
         </View>
         <Footer eventName={data.eventName} />

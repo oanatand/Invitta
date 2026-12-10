@@ -150,7 +150,7 @@ export default function Tables() {
           </DialogHeader>
           <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
             <li>Apasă „Masă nouă” și alege forma, numărul de locuri și o culoare.</li>
-            <li>Invitații care au răspuns „Vine” apar în stânga, la „Neasignați”. Caută-i după nume.</li>
+            <li>Invitații cu statusul „Confirmat” apar în stânga, la „Neasignați”. Caută-i după nume.</li>
             <li>Trage un invitat peste o masă ca să îl așezi. Trage-l înapoi în listă ca să îl scoți de la masă.</li>
             <li>Folosește − și ＋ din partea de jos ca să mărești sau să micșorezi planul.</li>
             <li>Modificările se salvează automat.</li>

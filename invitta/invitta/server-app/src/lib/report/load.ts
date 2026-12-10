@@ -1,9 +1,9 @@
-import { asc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { guestGroups } from "@/db/schema";
 import type { ReportRow } from "./compute";
 
-/** The guest groups of one invitation, shaped for the report. Callers must check ownership first. */
+/** The guest groups of one invitation, shaped for the report, newest entry first. Callers must check ownership first. */
 export function loadReportRows(invitationId: string): Promise<ReportRow[]> {
   return db
     .select({
@@ -16,5 +16,5 @@ export function loadReportRows(invitationId: string): Promise<ReportRow[]> {
     })
     .from(guestGroups)
     .where(eq(guestGroups.invitationId, invitationId))
-    .orderBy(asc(guestGroups.createdAt), asc(guestGroups.id));
+    .orderBy(desc(guestGroups.createdAt), desc(guestGroups.id));
 }
