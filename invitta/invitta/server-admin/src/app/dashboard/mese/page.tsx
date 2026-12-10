@@ -29,6 +29,9 @@ const SHAPES: { id: Shape; label: string }[] = [
   { id: "presidium", label: "Prezidiu" },
 ];
 
+/** Length of the head table's row of seats: at least 260px, wider when there are many guests. */
+const presidiumWidth = (seats: number) => Math.max(260, (seats - 1) * 46);
+
 export default function Tables() {
   const session = useSession();
   const invitationId = session?.invitation?.id;
@@ -322,10 +325,16 @@ function TableShape({
         return { x: Math.cos(angle) * rx, y: Math.sin(angle) * ry, angle };
       });
     }
-    // Rect / square / presidium → seats on top + bottom
+    // Head table: everyone sits on one side, along the top, facing the room.
+    if (table.shape === "presidium") {
+      const w = presidiumWidth(table.seats);
+      const step = table.seats > 1 ? w / (table.seats - 1) : 0;
+      return Array.from({ length: table.seats }).map((_, i) => ({ x: table.seats > 1 ? -w / 2 + i * step : 0, y: -75, angle: -Math.PI / 2 }));
+    }
+    // Rect / square → seats on top + bottom
     const top = Math.ceil(table.seats / 2);
     const bot = table.seats - top;
-    const width = table.shape === "square" ? 140 : table.shape === "presidium" ? 260 : 220;
+    const width = table.shape === "square" ? 140 : 220;
     const stepT = top > 1 ? width / (top - 1) : 0;
     const stepB = bot > 1 ? width / (bot - 1) : 0;
     const positions = [
@@ -355,7 +364,7 @@ function TableShape({
           <span className="text-xs opacity-80">{table.guests.length}/{table.seats}</span>
         </div>;
       case "presidium":
-        return <div className={`${base} h-20 w-72 rounded-md`} style={style}>
+        return <div className={`${base} h-20 rounded-md`} style={{ ...style, width: presidiumWidth(table.seats) + 28 }}>
           <span className="text-sm">{table.name} · Prezidiu</span>
           <span className="text-xs opacity-80">{table.guests.length}/{table.seats}</span>
         </div>;
